@@ -69,6 +69,19 @@ Feature: Ampache API - Now playing
       | id | type |
 
 
+  Scenario: Reporting a pause clears the now playing state
+    Given I am logged in with an auth token
+    When I specify the parameter "limit" with value "1"
+    And I request the "songs" resource
+    And I store the "@id" of the first result as "songId"
+    And I specify the parameter "filter" with value ":songId"
+    And I request the "player" resource
+    And I specify the parameter "state" with value "pause"
+    And I request the "player" resource
+    Then I should get:
+      | id | type |
+
+
   Scenario: An unsupported media type is rejected
     Given I am logged in with API version "6.6.0"
     When I specify the parameter "filter" with value "1"

@@ -821,7 +821,7 @@ class AmpacheController extends ApiController {
 
 		$albums = $this->findEntities($this->albumBusinessLayer, $filter, $exact, $limit, $offset, $add, $update, $sort, $cond);
 
-		if ($include == 'songs') {
+		if (\in_array('songs', Util::explode(',', $include))) {
 			$this->library->injectTracksToAlbums($albums, $this->userId());
 		}
 
@@ -1232,8 +1232,10 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function live_streams(?string $filter, int $limit, int $offset = 0, bool $exact = false, ?string $cond = null, ?string $sort = null) : array {
-		$stations = $this->findEntities($this->radioStationBusinessLayer, $filter, $exact, $limit, $offset, null, null, $sort, $cond);
+	protected function live_streams(
+			?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0,
+			bool $exact = false, ?string $cond = null, ?string $sort = null) : array {
+		$stations = $this->findEntities($this->radioStationBusinessLayer, $filter, $exact, $limit, $offset, $add, $update, $sort, $cond);
 		return $this->renderLiveStreams($stations);
 	}
 
@@ -1331,8 +1333,10 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function labels(?string $filter, int $limit, int $offset = 0, bool $exact = false, ?string $cond = null, ?string $sort = null) : array {
-		$labels = $this->findEntities($this->recordLabelBusinessLayer, $filter, $exact, $limit, $offset, null, null, $sort, $cond);
+	protected function labels(
+			?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0,
+			bool $exact = false, ?string $cond = null, ?string $sort = null) : array {
+		$labels = $this->findEntities($this->recordLabelBusinessLayer, $filter, $exact, $limit, $offset, $add, $update, $sort, $cond);
 		return $this->renderRecordLabels($labels);
 	}
 
@@ -1349,8 +1353,8 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function bookmarks(int $include = 0) : array {
-		$bookmarks = $this->bookmarkBusinessLayer->findAll($this->userId());
+	protected function bookmarks(int $include = 0, int $limit = 5000, int $offset = 0) : array {
+		$bookmarks = $this->bookmarkBusinessLayer->findAll($this->userId(), SortBy::Name, $limit, $offset);
 		return $this->renderBookmarks($bookmarks, $include);
 	}
 
@@ -1531,7 +1535,7 @@ class AmpacheController extends ApiController {
 		if ($type !== 'song') {
 			throw new AmpacheException("Unsupported type '$type'", 400);
 		}
-		if (!\in_array($state, ['play', 'stop'])) {
+		if (!\in_array($state, ['play', 'pause', 'stop'])) {
 			throw new AmpacheException("Invalid state '$state'", 400);
 		}
 
@@ -1546,6 +1550,7 @@ class AmpacheController extends ApiController {
 			// TrackBusinessLayer is registered as one of the scrobblers.
 			$this->scrobbler->setNowPlaying($track, $client ?? 'ampache-api', $timeOfPlay);
 		} else {
+			// like on the original Ampache server, neither a paused nor a stopped client is playing anything
 			$this->trackBusinessLayer->clearNowPlaying($this->userId());
 		}
 
@@ -1558,7 +1563,7 @@ class AmpacheController extends ApiController {
 	 * of its own, and the same call of the Subsonic API is limited in the same way for the same reason.
 	 */
 	#[AmpacheAPI]
-	protected function now_playing() : array {
+	protected function now_playing(int $limit = 5000, int $offset = 0) : array {
 		$userId = $this->userId();
 
 		try {
@@ -1583,7 +1588,7 @@ class AmpacheController extends ApiController {
 			return ['now_playing' => []];
 		}
 
-		return ['now_playing' => [[
+		$entries = [[
 			'id'     => (string)$track->getId(),
 			'type'   => 'song',
 			'client' => $nowPlaying['client'] ?? 'api',
@@ -1592,7 +1597,8 @@ class AmpacheController extends ApiController {
 				'id'       => $userId,
 				'username' => $userId
 			]
-		]]];
+		]];
+		return ['now_playing' => \array_slice($entries, $offset, $limit)];
 	}
 
 	#[AmpacheAPI]

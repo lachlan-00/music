@@ -202,22 +202,17 @@ Derived from the spec (`x-rpc-mappings` plus each mapped path's parameters), cro
 `Method` classes and our `#[AmpacheAPI]` signatures. The spec merges several REST verbs onto one action, so only gaps
 confirmed in the method class are listed.
 
-| Parameter                             | Actions                            | Status here                               |
-| ------------------------------------- | ---------------------------------- | ----------------------------------------- |
-| `cond`, `sort`                        | browse lists (see below)           | partly done: a subset on 9 actions        |
-| `show_dupes`                          | `playlists`                        | unsupported                               |
-| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it                   |
-| `add`, `update`                       | `labels`, `live_streams`           | other lists have them                     |
-| `username`, `user_id`                 | `stats`                            | accepted, answers for the caller          |
-| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | unsupported                               |
-| `user`                                | `record_play`                      | unsupported                               |
-| `length`                              | `stream`                           | ignored                                   |
-| `include` comma list                  | `albums`                           | broken: `songs,artists` gives null tracks |
-| `filter`, `limit`, `offset`           | `bookmarks`                        | only `include` accepted                   |
-| `offset`, `limit`                     | `now_playing`                      | not in the signature                      |
-| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private            |
-| `state=pause`                         | `player`                           | `4710`; reference clears now playing      |
-| `plugins`                             | `get_lyrics`                       | accepted, no effect                       |
+| Parameter                             | Actions                            | Status here                        |
+| ------------------------------------- | ---------------------------------- | ---------------------------------- |
+| `cond`, `sort`                        | browse lists (see below)           | partly done: a subset on 9 actions |
+| `show_dupes`                          | `playlists`                        | unsupported                        |
+| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it            |
+| `username`, `user_id`                 | `stats`                            | accepted, answers for the caller   |
+| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | ignored, tracks match by name      |
+| `user`                                | `record_play`                      | unsupported                        |
+| `length`                              | `stream`                           | ignored                            |
+| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private     |
+| `plugins`                             | `get_lyrics`                       | accepted, no effect                |
 
 `cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `podcasts`, `genres`, `live_streams`, `labels`
 and `index`, as an allowlist. Sort criteria: `name`, `title`, `id`, `addition_time`, plus `artist` (songs, albums),
@@ -246,8 +241,6 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 | `type` is case insensitive (`Song`)           | `4710` on `rate` and `flag`   |
 | `type=album_disk` search returns empty        | `4710` unsupported type       |
 | `live_stream_create` refuses a bad `site_url` | stored as given               |
-| `player` accepts `state=pause`                | `4710` invalid state          |
-| `albums` `include` takes a comma list         | only a single value works     |
 
 ### Verified to agree (measured)
 
