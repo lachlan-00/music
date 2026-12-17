@@ -129,6 +129,18 @@ Feature: Ampache API - Request validation
     Then the JSON path "list" should be an empty list
 
 
+  Scenario: A scrobble with the MusicBrainz ids of a song which matches by name alone is recorded
+    Given I am logged in with API version "6.9.3"
+    When I specify the parameter "song" with value "Reverie"
+    And I specify the parameter "artist" with value "Simon Bowman"
+    And I specify the parameter "album" with value "Orchestral Film Music Vol. 1"
+    And I specify the parameter "songmbid" with value "00000000-0000-0000-0000-000000000001"
+    And I specify the parameter "artistmbid" with value "00000000-0000-0000-0000-000000000002"
+    And I specify the parameter "albummbid" with value "00000000-0000-0000-0000-000000000003"
+    And I request the "scrobble" resource
+    Then the response should not be an error
+
+
   Scenario: Recording the plays of another user is refused
     Given I am logged in with API version "6.9.3"
     When I specify the parameter "filter" with value "1"

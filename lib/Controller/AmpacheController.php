@@ -1813,15 +1813,24 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function scrobble(string $song, string $artist, string $album, ?int $date, ?string $client = null, ?string $songmbid = null) : array {
-		// the arguments artistmbid and albummbid are not supported, our tracks have no such data
-		$matching = $this->trackBusinessLayer->findAllByNameArtistOrAlbum($song, $artist, $album, $this->userId());
-		// the MusicBrainz id of the song settles the case when several songs match the names
-		if (\count($matching) > 1 && !empty($songmbid)) {
-			$byMbid = \array_values(\array_filter($matching,
-				fn ($track) => \strcasecmp((string)$track->getMbid(), $songmbid) === 0 || \strcasecmp((string)$track->getMbidRelTrack(), $songmbid) === 0));
-			if (\count($byMbid) === 1) {
-				$matching = $byMbid;
+	protected function scrobble(string $song, string $artist, string $album, ?int $date, ?string $client = null,
+			?string $songmbid = null, ?string $artistmbid = null, ?string $albummbid = null) : array {
+		$userId = $this->userId();
+		$matching = $this->trackBusinessLayer->findAllByNameArtistOrAlbum($song, $artist, $album, $userId);
+		// the MusicBrainz ids settle the case when several songs match the names; a filter which would leave
+		// nothing is not applied, and the filters are applied one at a time, so a stale id does not hide the rest
+		$same = fn (?string $a, ?string $b) => !empty($a) && \strcasecmp($a, (string)$b) === 0;
+		$filters = [
+			'song'   => [$songmbid, fn ($track) => $same($songmbid, $track->getMbid()) || $same($songmbid, $track->getMbidRelTrack())],
+			'artist' => [$artistmbid, fn ($track) => $same($artistmbid, $this->mbidOfEntity($this->artistBusinessLayer, $track->getArtistId(), $userId))],
+			'album'  => [$albummbid, fn ($track) => $same($albummbid, $this->mbidOfEntity($this->albumBusinessLayer, $track->getAlbumId(), $userId))],
+		];
+		foreach ($filters as [$mbid, $predicate]) {
+			if (\count($matching) > 1 && !empty($mbid)) {
+				$narrowed = \array_values(\array_filter($matching, $predicate));
+				if (\count($narrowed) > 0) {
+					$matching = $narrowed;
+				}
 			}
 		}
 		if (\count($matching) === 0) {
@@ -1830,6 +1839,22 @@ class AmpacheController extends ApiController {
 			throw new AmpacheException('Multiple songs matched the criteria, nothing recorded', 400);
 		}
 		return $this->record_play($matching[0]->getId(), $date, $client);
+	}
+
+	/**
+	 * The MusicBrainz id of an artist or an album
+	 * @param BusinessLayer<*> $businessLayer
+	 */
+	private function mbidOfEntity(BusinessLayer $businessLayer, ?int $id, string $userId) : ?string {
+		if ($id === null) {
+			return null;
+		}
+		try {
+			$entity = $businessLayer->find($id, $userId);
+		} catch (BusinessLayerException $e) {
+			return null;
+		}
+		return ($entity instanceof Album || $entity instanceof Artist) ? $entity->getMbid() : null;
 	}
 
 	#[AmpacheAPI]

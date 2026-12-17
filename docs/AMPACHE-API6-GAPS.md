@@ -118,8 +118,9 @@ of the list responses, see "Protocol-level gaps".
 
 ### Fields without real data
 
-The spec requires every property, so API6 responses carry a neutral value for the fields below, which we have no data
-for. These are the remaining discrepancies with the original server.
+The spec requires every property, so API6 responses carry a neutral value for the fields below. Most have no data
+behind them, see the notes after the list for those which do. These are the remaining discrepancies with the original
+server.
 
 - **song**: `averagerating`, `channels`, `disksubtitle`, `license` (null), `skipcount` (0)
 - **album**: `averagerating`, `type`, `barcode`, `catalog_number`, `release_status`, `version` (null),
@@ -130,6 +131,24 @@ for. These are the remaining discrepancies with the original server.
 - **label**: `art`, `mbid`, `country` (null), `has_art` (false), `active` (true)
 - **podcast**: `playcount`, `skipcount` (0)
 - **podcast_episode**: `category`, `channels` (null), `rate`, `playcount`, `skipcount` (0), `played` ("0")
+
+Checked against the scanner (`ExtractorGetID3`, `Scanner`) and the tables: `channels`, `disksubtitle`, `barcode`,
+`catalog_number`, `release_status`, `version`, label `mbid` and `country`, and the skip counts have no column, so they
+need a scanner change, a migration and a rescan. The MusicBrainz ids, `bpm`, ratings and play counts are stored.
+
+### Data we have but do not emit yet
+
+These were listed above as having no data, which was wrong for the following. They are derivable without a migration
+and are open gaps, none of them scheduled:
+
+- **album `original_year`** is `0`, while the album search rule `original_year` already compares the earliest track
+  year, so output and search disagree.
+- **album and artist `playcount`** are `0`; the tracks store `play_count`, which the sum over the children gives.
+- **`averagerating`** (song, album, artist, playlist) is `null` while the podcast objects already return the rating.
+  Ratings are per user here, so the average of one rating is that rating.
+- **album `songartists`** is empty although the artists of the tracks of an album are known.
+- **`get_song_tags` `mb_albumartistid`** is `null`; the album artist is an artist with its own MusicBrainz id.
+- **album `type`** could be `compilation` for the albums flagged as compilations.
 
 ### Behaviour notes
 
@@ -190,17 +209,17 @@ Derived from the spec (`x-rpc-mappings` plus each mapped path's parameters), cro
 `Method` classes and our `#[AmpacheAPI]` signatures. The spec merges several REST verbs onto one action, so only gaps
 confirmed in the method class are listed.
 
-| Parameter                             | Actions                                     | Status here                                     |
-| ------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
-| `cond`, `sort`                        | list actions (see below)                    | done on 21, not `stats`, `catalogs`             |
-| `show_dupes`                          | `playlists`                                 | not applicable, we have one smart list          |
-| `hide_search`                         | `index`, `get_indexes`, `list`, `playlists` | done                                            |
-| `username`, `user_id`                 | `stats`                                     | only the caller; others get `4703`              |
-| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                                  | `songmbid` settles name matches; others ignored |
-| `user`                                | `record_play`                               | only the caller; others get `4703`              |
-| `length`                              | `stream`                                    | accepted, no effect                             |
-| `type`                                | `playlist_create`, `playlist_edit`          | ignored, playlists are private                  |
-| `plugins`                             | `get_lyrics`                                | accepted, no effect                             |
+| Parameter                             | Actions                                     | Status here                            |
+| ------------------------------------- | ------------------------------------------- | -------------------------------------- |
+| `cond`, `sort`                        | list actions (see below)                    | done on 21, not `stats`, `catalogs`    |
+| `show_dupes`                          | `playlists`                                 | not applicable, we have one smart list |
+| `hide_search`                         | `index`, `get_indexes`, `list`, `playlists` | done                                   |
+| `username`, `user_id`                 | `stats`                                     | only the caller; others get `4703`     |
+| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                                  | done: settle several name matches      |
+| `user`                                | `record_play`                               | only the caller; others get `4703`     |
+| `length`                              | `stream`                                    | accepted, no effect                    |
+| `type`                                | `playlist_create`, `playlist_edit`          | ignored, playlists are private         |
+| `plugins`                             | `get_lyrics`                                | accepted, no effect                    |
 
 `cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `user_playlists`, `podcasts`, `podcast_episodes`,
 `genres`, `live_streams`, `labels`, `index`, `get_indexes`, `list`, `browse`, `album_songs`, `artist_albums`,
