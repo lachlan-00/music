@@ -2149,12 +2149,32 @@ class AmpacheController extends ApiController {
 		return StringUtil::splitPrefixAndBasename($name, $this->namePrefixes);
 	}
 
+	/**
+	 * Convert a database date string to a Unix timestamp, as used by many properties of the API6
+	 */
+	private static function unixTime(?string $date) : int {
+		$time = \strtotime($date ?? '');
+		return ($time === false) ? 0 : $time;
+	}
+
+	/**
+	 * The genre items of API6 have only the properties `id` and `name`
+	 */
+	private static function removeGenreCounts(array $genres) : array {
+		return \array_map(function (array $genre) {
+			unset($genre['count']);
+			return $genre;
+		}, $genres);
+	}
+
 	private function renderAlbumOrArtistRef(int $id, string $name) : array {
 		if ($this->apiMajorVersion() > 5) {
+			$nameParts = $this->prefixAndBaseName($name);
+			$nameParts['prefix'] ??= '';
 			return [
 				'id'   => (string)$id,
 				'name' => $name,
-			] + $this->prefixAndBaseName($name);
+			] + $nameParts;
 		} else {
 			return [
 				'id'   => (string)$id,
@@ -2215,6 +2235,25 @@ class AmpacheController extends ApiController {
 						$apiArtist['songs'] = $apiArtist['songs']['song'];
 					}
 				}
+				if ($this->apiMajorVersion() > 5) {
+					// The API6 has many properties which we have no data for. They are always present, with a neutral value.
+					unset($apiArtist['preciserating']);
+					$apiArtist[$genreKey] = self::removeGenreCounts($apiArtist[$genreKey]);
+					if ($this->jsonMode) {
+						$apiArtist['albums'] ??= [];
+						$apiArtist['songs'] ??= [];
+					}
+					$apiArtist += [
+						'averagerating' => null,
+						'summary'       => null,
+						'yearformed'    => 0,
+						'placeformed'   => null,
+						'playcount'     => 0,
+						'skipcount'     => 0,
+						'addition_time' => self::unixTime($artist->getCreated()),
+						'last_update'   => self::unixTime($artist->getUpdated()),
+					];
+				}
 
 				return $apiArtist;
 			}, $artists)
@@ -2234,7 +2273,7 @@ class AmpacheController extends ApiController {
 		$tracksMayDenoteCount = ($apiMajor < 5);
 
 		return [
-			'album' => \array_map(function (Album $album) use ($genreKey, $includeArtists, $tracksMayDenoteCount) {
+			'album' => \array_map(function (Album $album) use ($genreKey, $includeArtists, $tracksMayDenoteCount, $apiMajor) {
 				$name = $album->getNameString($this->l10n);
 				$nameParts = $this->prefixAndBaseName($name);
 				$songCount = $this->trackBusinessLayer->countByAlbum($album->getId());
@@ -2274,6 +2313,27 @@ class AmpacheController extends ApiController {
 					// Remove an unnecessary level on the JSON API
 					$apiAlbum['tracks'] = $apiAlbum['tracks']['song'];
 				}
+				if ($apiMajor > 5) {
+					// The API6 has many properties which we have no data for. They are always present, with a neutral value.
+					unset($apiAlbum['preciserating']);
+					$apiAlbum[$genreKey] = self::removeGenreCounts($apiAlbum[$genreKey]);
+					if ($this->jsonMode && $songs === null) {
+						$apiAlbum['tracks'] = [];
+					}
+					$apiAlbum += [
+						'averagerating'  => null,
+						'songartists'    => [],
+						'type'           => null,
+						'barcode'        => null,
+						'catalog_number' => null,
+						'release_status' => null,
+						'version'        => null,
+						'original_year'  => 0,
+						'playcount'      => 0,
+						'skipcount'      => 0,
+						'addition_time'  => self::unixTime($album->getCreated()),
+					];
+				}
 
 				return $apiAlbum;
 			}, $albums)
@@ -2298,12 +2358,31 @@ class AmpacheController extends ApiController {
 		// In APIv6 JSON format, there is a new property `artists` with an array value
 		$includeArtists = ($this->jsonMode && $this->apiMajorVersion() > 5);
 
-		return [
-			'song' => \array_map(
-				fn ($t) => $t->toAmpacheApi($this->l10n, $createPlayUrl, $createImageUrl, $renderRef, $genreKey, $includeArtists),
-				$tracks
-			)
-		];
+		$apiSongs = \array_map(
+			fn ($t) => $t->toAmpacheApi($this->l10n, $createPlayUrl, $createImageUrl, $renderRef, $genreKey, $includeArtists),
+			$tracks
+		);
+
+		if ($this->apiMajorVersion() > 5) {
+			// The API6 has many properties which we have no data for. They are always present, with a neutral value.
+			foreach ($apiSongs as $index => &$apiSong) {
+				$track = $tracks[$index];
+				$apiSong[$genreKey] = self::removeGenreCounts($apiSong[$genreKey] ?? []);
+				$apiSong += [
+					'catalog'       => 1, // the only catalog containing songs, see `catalogs`
+					'averagerating' => null,
+					'channels'      => null,
+					'disksubtitle'  => null,
+					'license'       => null,
+					'skipcount'     => 0,
+					'addition_time' => self::unixTime($track->getCreated()),
+					'update_time'   => self::unixTime($track->getUpdated()),
+				];
+			}
+			unset($apiSong);
+		}
+
+		return ['song' => $apiSongs];
 	}
 
 	/**
@@ -2320,6 +2399,18 @@ class AmpacheController extends ApiController {
 			'playlist' => \array_map(fn ($p) => $p->toAmpacheApi($createImageUrl, $hasArt, $includeTracks), $playlists)
 		];
 
+		if ($this->apiMajorVersion() > 5) {
+			foreach ($result['playlist'] as $index => &$apiPlaylist) {
+				$playlist = $playlists[$index];
+				$apiPlaylist += [
+					'averagerating' => null,
+					'creation_date' => self::unixTime($playlist->getCreated()),
+					'time'          => $playlist->getDuration() ?? 0,
+				];
+			}
+			unset($apiPlaylist);
+		}
+
 		// annoyingly, the structure of the included tracks is quite different in JSON compared to XML
 		if ($includeTracks && $this->jsonMode) {
 			foreach ($result['playlist'] as &$apiPlaylist) {
@@ -2334,8 +2425,66 @@ class AmpacheController extends ApiController {
 	 * @param PodcastChannel[] $channels
 	 */
 	private function renderPodcastChannels(array $channels) : array {
-		return [
-			'podcast' => \array_map(fn ($c) => $c->toAmpacheApi(), $channels)
+		$apiChannels = \array_map(fn ($c) => $c->toAmpacheApi(), $channels);
+
+		if ($this->apiMajorVersion() > 5) {
+			$episodeCounts = [];
+			if (!empty($channels)) {
+				$allEpisodes = $this->podcastEpisodeBusinessLayer->findAllByChannel(
+					\array_map(fn ($c) => $c->getId(), $channels), $this->userId());
+				foreach ($allEpisodes as $episode) {
+					$episodeCounts[$episode->getChannelId()] = ($episodeCounts[$episode->getChannelId()] ?? 0) + 1;
+				}
+			}
+
+			foreach ($apiChannels as $index => &$apiChannel) {
+				$channel = $channels[$index];
+				unset($apiChannel['preciserating']);
+				foreach (['description', 'language', 'copyright', 'feed_url', 'website', 'build_date', 'sync_date', 'public_url'] as $key) {
+					$apiChannel[$key] ??= '';
+				}
+				$apiChannel += [
+					'generator'    => '',
+					'episodecount' => $episodeCounts[$channel->getId()] ?? 0,
+					'playcount'    => 0,
+					'skipcount'    => 0,
+				];
+				if ($this->jsonMode) {
+					$apiChannel['podcast_episode'] ??= [];
+				}
+				if (!empty($apiChannel['podcast_episode'])) {
+					$apiChannel['podcast_episode'] = \array_map(
+						fn ($apiEpisode, $episode) => $this->completeApi6PodcastEpisode($apiEpisode, $episode, $channel->getId(), $channel->getTitle()),
+						$apiChannel['podcast_episode'], $channel->getEpisodes() ?? []
+					);
+				}
+			}
+			unset($apiChannel);
+		}
+
+		return ['podcast' => $apiChannels];
+	}
+
+	/**
+	 * The API6 has many properties which we have no data for. They are always present, with a neutral value.
+	 */
+	private function completeApi6PodcastEpisode(array $apiEpisode, PodcastEpisode $episode, int $channelId, ?string $channelName) : array {
+		unset($apiEpisode['preciserating']);
+		$apiEpisode['bitrate'] = (int)\round($apiEpisode['bitrate'] ?? 0);
+		$apiEpisode['stream_bitrate'] = $apiEpisode['bitrate'];
+		$apiEpisode['public_url'] ??= '';
+		$apiEpisode['filename'] ??= '';
+		return $apiEpisode + [
+			'podcast'       => ['id' => (string)$channelId, 'name' => $channelName ?? ''],
+			'category'      => null,
+			'rate'          => 0,
+			'channels'      => null,
+			'playcount'     => 0,
+			'played'        => '0',
+			'addition_time' => self::unixTime($episode->getCreated()),
+			'update_time'   => self::unixTime($episode->getUpdated()),
+			'guid'          => $episode->getGuid(),
+			'skipcount'     => 0,
 		];
 	}
 
@@ -2343,12 +2492,24 @@ class AmpacheController extends ApiController {
 	 * @param PodcastEpisode[] $episodes
 	 */
 	private function renderPodcastEpisodes(array $episodes) : array {
-		return [
-			'podcast_episode' => \array_map(fn ($e) => $e->toAmpacheApi(
-				fn ($episode) => $this->createAmpacheActionUrl('get_art', $episode->getChannelId(), 'podcast'),
-				fn ($episode) => $this->createAmpacheActionUrl('stream', $episode->getId(), 'podcast_episode')
-			), $episodes)
-		];
+		$apiEpisodes = \array_map(fn ($e) => $e->toAmpacheApi(
+			fn ($episode) => $this->createAmpacheActionUrl('get_art', $episode->getChannelId(), 'podcast'),
+			fn ($episode) => $this->createAmpacheActionUrl('stream', $episode->getId(), 'podcast_episode')
+		), $episodes);
+
+		if ($this->apiMajorVersion() > 5) {
+			$channelNames = [];
+			foreach ($apiEpisodes as $index => &$apiEpisode) {
+				$channelId = $episodes[$index]->getChannelId();
+				if (!\array_key_exists($channelId, $channelNames)) {
+					$channelNames[$channelId] = $this->podcastChannelBusinessLayer->find($channelId, $this->userId())->getTitle();
+				}
+				$apiEpisode = $this->completeApi6PodcastEpisode($apiEpisode, $episodes[$index], $channelId, $channelNames[$channelId]);
+			}
+			unset($apiEpisode);
+		}
+
+		return ['podcast_episode' => $apiEpisodes];
 	}
 
 	private function renderCatalog(string $catalogId) : array {
@@ -2390,9 +2551,19 @@ class AmpacheController extends ApiController {
 		// stream URL gets resolved (and optionally relayed) by the server instead of being played directly.
 		$createStreamUrl = fn (RadioStation $station) => $this->createAmpacheActionUrl('stream', $station->getId(), 'live_stream');
 
-		return [
-			'live_stream' => \array_map(fn ($s) => $s->toAmpacheApi($createImageUrl, $createStreamUrl), $stations)
-		];
+		$apiStations = \array_map(fn ($s) => $s->toAmpacheApi($createImageUrl, $createStreamUrl), $stations);
+
+		if ($this->apiMajorVersion() > 5) {
+			foreach ($apiStations as &$apiStation) {
+				$apiStation += [
+					'catalog' => self::CATALOG_MUSIC_ID, // like with the action `browse`, everything but podcasts is under the music catalog
+					'codec'   => null,
+				];
+			}
+			unset($apiStation);
+		}
+
+		return ['live_stream' => $apiStations];
 	}
 
 	/**
@@ -2417,9 +2588,24 @@ class AmpacheController extends ApiController {
 	 * @param RecordLabel[] $labels
 	 */
 	private function renderRecordLabels(array $labels) : array {
-		return [
-			'label' => \array_map(fn ($l) => $l->toAmpacheApi(), $labels)
-		];
+		$apiLabels = \array_map(fn ($l) => $l->toAmpacheApi(), $labels);
+
+		if ($this->apiMajorVersion() > 5) {
+			foreach ($apiLabels as $index => &$apiLabel) {
+				$apiLabel['external_link'] ??= '';
+				$apiLabel += [
+					'art'           => null,
+					'has_art'       => false,
+					'mbid'          => null,
+					'country'       => null,
+					'active'        => true,
+					'creation_date' => self::unixTime($labels[$index]->getCreated()),
+				];
+			}
+			unset($apiLabel);
+		}
+
+		return ['label' => $apiLabels];
 	}
 
 	/**

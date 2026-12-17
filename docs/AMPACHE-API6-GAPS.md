@@ -28,7 +28,7 @@ sit inside the 8.x entries, on the lines marked "API6", "API6 and API8" or "ALL"
 
 The contract scenarios are `tests/features/Ampache/Api6Contract.feature`. They validate real responses against the
 vendored schemas and keep the open gaps in `tests/features/schemas/api6-known-gaps.json`, so that record is the
-machine-checked source for the object tables below.
+machine-checked list of the deviations of the objects that the scenarios cover.
 
 ## Summary
 
@@ -96,64 +96,39 @@ supported".
 
 ## Field-level gaps
 
-Measured with the contract scenarios on API6 against the `openapi-6.json` schemas. The spec marks every property
-`required` and `additionalProperties: false`, so a missing property and an undeclared one are both deviations. The
-reference always emits a property, with `null`, `0`, `""` or `[]` where it has no value.
+All object schemas of `openapi-6.json` are now satisfied on API6 by the objects of the main list and detail actions,
+which the contract scenarios check against the vendored schemas (songs, albums, artists, genres, labels, live streams
+and playlists). The podcast and podcast episode objects are not covered by the scenarios, because the test library has
+no podcasts and the scenarios would need a reachable feed; they were checked once by hand against a local RSS feed
+with the same validator (measured). The only deviations left in the record are the `total_count` and `md5` properties
+of the list responses, see "Protocol-level gaps".
 
-### Missing and undeclared properties (measured)
+### Fields without real data
 
-- **song**: missing `addition_time`, `averagerating`, `catalog`, `channels`, `disksubtitle`, `license`, `skipcount`,
-  `update_time`; undeclared none
-- **album**: missing `addition_time`, `averagerating`, `barcode`, `catalog_number`, `original_year`, `playcount`,
-  `release_status`, `skipcount`, `type`, `version`; undeclared `preciserating`
-- **artist**: missing `addition_time`, `averagerating`, `last_update`, `placeformed`, `playcount`, `skipcount`,
-  `summary`, `yearformed`; undeclared `preciserating`
-- **playlist**: missing `averagerating`, `creation_date`, `time`; undeclared none
-- **live_stream**: missing `catalog`, `codec`; undeclared none
-- **label**: missing `active`, `art`, `country`, `creation_date`, `has_art`, `mbid`; undeclared none
+The spec requires every property, so API6 responses carry a neutral value for the fields below, which we have no data
+for. These are the remaining discrepancies with the original server.
 
-### Not measured because the test library has no data
+- **song**: `averagerating`, `channels`, `disksubtitle`, `license` (null), `skipcount` (0)
+- **album**: `averagerating`, `type`, `barcode`, `catalog_number`, `release_status`, `version` (null),
+  `original_year`, `playcount`, `skipcount` (0), `songartists` (empty)
+- **artist**: `averagerating`, `summary`, `placeformed` (null), `yearformed`, `playcount`, `skipcount` (0)
+- **playlist**: `averagerating` (null)
+- **live_stream**: `codec` (null)
+- **label**: `art`, `mbid`, `country` (null), `has_art` (false), `active` (true)
+- **podcast**: `generator` (empty), `playcount`, `skipcount` (0)
+- **podcast_episode**: `category`, `channels` (null), `rate`, `playcount`, `skipcount` (0), `played` ("0")
 
-Podcasts and podcast episodes could not be measured, so these come from reading `PodcastChannel::toAmpacheApi` and
-`PodcastEpisode::toAmpacheApi` against the schemas (read).
+### Behaviour notes
 
-- **podcast**: missing `generator`, `episodecount`, `playcount`, `skipcount`; undeclared `preciserating`
-- **podcast_episode**: missing `podcast`, `category`, `rate`, `channels`, `playcount`, `played`, `addition_time`,
-  `update_time`, `guid`, `skipcount`; undeclared `preciserating`
-
-### Wrong values inside objects (measured)
-
-| Object | Path                   | Deviation              |
-| ------ | ---------------------- | ---------------------- |
-| song   | `$.albumartist.prefix` | null, must be a string |
-| song   | `$.artist.prefix`      | null, must be a string |
-| song   | `$.artists[].prefix`   | null, must be a string |
-| song   | `$.genre[]`            | extra `count`          |
-| album  | `$.genre[]`            | extra `count`          |
-| album  | `$.tracks`             | null, must be an array |
-| artist | `$.albums`             | null, must be an array |
-| artist | `$.genre[]`            | extra `count`          |
-| artist | `$.songs`              | null, must be an array |
-| label  | `$.external_link`      | null, must be a string |
-
-- `genre[]` items must be exactly `{id, name}`; we add `count` on song, album and artist.
-- Song `artist`, `albumartist` and `artists[]` references need `prefix` to be a string (`""`), while the album's
-  `artist` reference allows `null`.
-- `album.tracks`, `artist.albums` and `artist.songs` must be `[]` when the children are not included.
-- `label.external_link` must be a string.
-
-### Notes on the data behind the missing fields
-
-- Every entity extends `Entity`, which holds `created` and `updated`, so `addition_time`, `update_time` and
-  `creation_date` need no migration (read). `PodcastEpisode` has a `guid` (read).
-- We store no skip counts, and no album or artist play counts (those would be aggregates over tracks). We also store
-  no `catalog_number`, `barcode`, `release_status`, `version`, `original_year` or release `type` on albums,
-  `yearformed` or `placeformed` on artists, `license` or `channels` on songs, and no label `mbid`, `country` or
-  `active` (read). Until storage exists, emit the schema's neutral value rather than omit the field.
-- A song's `catalog` is an integer on API6 (a string on API8). Our only catalogs are the synthetic `music` and
-  `podcasts`, so a numeric id for the music catalog has to be chosen.
-- `live_stream` needs `codec` and `catalog`. The `art` and `has_art` properties we emit are required by the 6.9.3
-  schema and stay. Radio stations carry no codec, so it has to be derived or `null`.
+- `addition_time`, `update_time`, `creation_date` and `last_update` come from the `created` and `updated` columns
+  every entity has, converted to Unix time.
+- `song.catalog` is the integer `1` on API6, the only integer catalog id in the schema. The ids of the catalog actions
+  stay the strings `music` and `podcasts`, like `live_stream.catalog` (`music`) and `podcast_episode.catalog`
+  (`podcasts`), which the schema defines as strings.
+- The property `preciserating` is no longer emitted for albums, artists and podcasts on API6. API4 and API5 keep it.
+- On API6 the genre items have only `id` and `name`, song artist references have `prefix` as a string, and
+  `album.tracks`, `artist.albums`, `artist.songs` and `podcast.podcast_episode` are empty arrays when the children are
+  not included (JSON).
 - Podcast `art` is the image URL taken verbatim from the RSS feed, not a URL back into the app. The client's address
   reaches the feed host and our caching is bypassed (read).
 - Ampache also flattens each custom `song.metadata` row into extra top-level song keys. We have no custom metadata.
@@ -286,9 +261,8 @@ everything marked API8 only.
 
 ## Regenerating the findings
 
-The object tables come from the contract record. After closing a gap, remove its lines from
-`tests/features/schemas/api6-known-gaps.json` (the scenarios fail until you do). To refresh the record against a
-running test server:
+After closing a gap, remove its lines from `tests/features/schemas/api6-known-gaps.json` (the scenarios fail until you
+do). To refresh the record against a running test server:
 
 ```bash
 tests/start-test-server-docker.sh
