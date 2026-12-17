@@ -303,7 +303,13 @@ class AmpacheController extends ApiController {
 
 		// No method was found for this action
 		$this->logger->warning("Unsupported Ampache action '$action' requested");
-		throw new AmpacheException('Action not supported', 405);
+		// Like the original server, every unknown or unsupported action is "Invalid Request". Only API6 and later
+		// carry the HTTP status; on the earlier versions the error travels in the body of a 200 response.
+		$response = $this->ampacheErrorResponse(405, 'Invalid Request');
+		if ($this->apiMajorVersion() > 5) {
+			$response->setStatus(Http::STATUS_BAD_REQUEST);
+		}
+		return $response;
 	}
 
 	/**

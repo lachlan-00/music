@@ -48,8 +48,9 @@ Ampache server accepts them as `?action=` values. None is accepted here.
 
 ## Missing actions
 
-Tiering is by client demand. Every missing action currently answers `4705` ("Action not supported") with HTTP 200
-(measured on all of the Tier 2 and Tier 3 actions probed).
+Tiering is by client demand. Every missing or unknown action answers "Invalid Request" like the original server: the
+code is `405` on API4 and `4705` later, and API6 adds the HTTP status 400 (API4 and API5 answer 200). Measured on
+API4, API5 and API6 and covered by `UnsupportedActions.feature`.
 
 ### Tier 1 - done
 
@@ -80,8 +81,8 @@ still matter:
 
 ### Tier 3 - not implemented, decided against
 
-These keep answering `4705`. An empty success response is harder for a client to reason about than an honest "not
-supported".
+These keep answering `4705` ("Invalid Request"). An empty success response is harder for a client to reason about than
+an honest "not supported".
 
 - Media types we do not have: `video`, `videos`, `deleted_videos`
 - Ampache specific playback: `democratic`, `localplay`, `localplay_songs`
