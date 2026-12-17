@@ -271,7 +271,7 @@ class AmpacheMiddleware extends Middleware {
 	public function afterException($controller, $methodName, \Exception $exception) {
 		if ($controller instanceof AmpacheController) {
 			if ($exception instanceof AmpacheException) {
-				return $controller->ampacheErrorResponse($exception->getCode(), $exception->getMessage());
+				return $controller->ampacheErrorResponse($exception->getCode(), $exception->getMessage(), $exception->getErrorType());
 			} elseif ($exception instanceof BusinessLayerException) {
 				return $controller->ampacheErrorResponse(404, 'Entity not found');
 			} elseif ($exception instanceof LibraryFolderException) {

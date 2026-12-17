@@ -972,7 +972,11 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function playlist_create(string $name) : array {
+	protected function playlist_create(string $name, string $type = 'private') : array {
+		// Our playlists are always private, but like on the original Ampache server, an unknown type is a bad request
+		if (!\in_array($type, ['private', 'public'], true)) {
+			throw new AmpacheException("Bad Request: $type", 400, null, 'type');
+		}
 		$playlist = $this->playlistBusinessLayer->create($name, $this->userId());
 		return $this->renderPlaylists([$playlist]);
 	}
@@ -1245,8 +1249,20 @@ class AmpacheController extends ApiController {
 		return $this->renderLiveStreams([$station]);
 	}
 
+	/**
+	 * Like on the original Ampache server, the given stream URL and the home page URL have to be valid URLs
+	 */
+	private static function checkLiveStreamUrls(?string $url, ?string $siteUrl) : void {
+		foreach (['url' => $url, 'site_url' => $siteUrl] as $name => $value) {
+			if (!empty($value) && !\filter_var(\urldecode($value), FILTER_VALIDATE_URL)) {
+				throw new AmpacheException("Bad Request: $value", 400, null, $name);
+			}
+		}
+	}
+
 	#[AmpacheAPI]
 	protected function live_stream_create(string $name, string $url, ?string $site_url) : array {
+		self::checkLiveStreamUrls($url, $site_url);
 		$station = $this->radioStationBusinessLayer->create($this->userId(), $name, $url, $site_url);
 		return $this->renderLiveStreams([$station]);
 	}
@@ -1259,6 +1275,7 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function live_stream_edit(int $filter, ?string $name, ?string $url, ?string $site_url) : array {
+		self::checkLiveStreamUrls($url, $site_url);
 		$station = $this->radioStationBusinessLayer->updateStation($filter, $this->userId(), $name, $url, $site_url);
 		return $this->renderLiveStreams([$station]);
 	}
@@ -1414,6 +1431,10 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function advanced_search(int $limit, int $offset = 0, string $type = 'song', string $operator = 'and', bool $random = false) : array {
+		// the type 'album_disk' exists only on the API8 and gives an empty result on the earlier API versions
+		if (\mb_strtolower($type) === 'album_disk') {
+			return ['album_disk' => []];
+		}
 		// get all the rule parameters as passed on the HTTP call and apply some conversions
 		$rules = $this->advSearchService->getAndConvertRules($this->request->getParams());
 
@@ -1470,7 +1491,12 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function flag(string $type, int $id, bool $flag) : array {
+	protected function flag(string $type, int $id, string $flag) : array {
+		$type = \mb_strtolower($type);
+		$flag = \filter_var($flag, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+		if ($flag === null) {
+			throw new AmpacheException('Bad Request: flag', 400, null, 'flag');
+		}
 		if (!\in_array($type, ['song', 'album', 'artist', 'podcast', 'podcast_episode', 'playlist'])) {
 			throw new AmpacheException("Unsupported type $type", 400);
 		}
@@ -1494,6 +1520,7 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function rate(string $type, int $id, int $rating) : array {
+		$type = \mb_strtolower($type);
 		$rating = (int)Util::limit($rating, 0, 5);
 		$businessLayer = $this->getBusinessLayer($type);
 		try {
@@ -2795,7 +2822,7 @@ class AmpacheController extends ApiController {
 			// For singular actions (like "song", "artist"), the root object contains directly the entity properties.
 			else {
 				$action = $this->request->getParam('action');
-				$plural = (\substr($action, -1) === 's' || \in_array($action, ['get_similar', 'advanced_search', 'search', 'list', 'index', 'player', 'now_playing']));
+				$plural = (\substr($action, -1) === 's' || \in_array($action, ['get_similar', 'advanced_search', 'search', 'list', 'index', 'player', 'now_playing', 'playlist_generate']));
 
 				// In APIv5, the action "album" is an exception, it is formatted as if it was a plural action.
 				// This outlier has been fixed in APIv6.
@@ -2812,7 +2839,7 @@ class AmpacheController extends ApiController {
 					$content = \array_pop($content);
 				} elseif (!($plural || $api5albumOddity || $allBookmarks)) {
 					$content = \array_pop($content);
-					$content = \array_pop($content);
+					$content = \array_pop($content) ?? [];
 				}
 			}
 		}

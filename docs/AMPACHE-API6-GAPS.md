@@ -207,48 +207,49 @@ for `playlist_add`. `user` accepts `filter` before `username`, and `search_songs
 
 The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compared with our behaviour.
 
-### Verified differences (measured)
+### Fixed on branch `api6-final` (measured before and after)
 
-| Change in the reference                       | Ours                          |
-| --------------------------------------------- | ----------------------------- |
-| `playlist_create` refuses an empty `name`     | creates it; `type` ignored    |
-| `flag` refuses a non-boolean                  | `flag=maybe` removes the flag |
-| `type` is case insensitive (`Song`)           | `4710` on `rate` and `flag`   |
-| `type=album_disk` search returns empty        | `4710` unsupported type       |
-| `live_stream_create` refuses a bad `site_url` | stored as given               |
+- `playlist_create` refuses an empty `name` and an unknown `type` (`private` and `public` are accepted, but every
+  playlist stays private).
+- `flag` refuses a value that is not a boolean, and the `type` of `flag` and `rate` is case insensitive.
+- `search` and `advanced_search` with `type=album_disk` give an empty result instead of an error.
+- `live_stream_create` and `live_stream_edit` refuse an invalid `url` or `site_url`.
+- `playlist_generate` with an album or artist that does not exist, or any other empty result, no longer fails with an
+  HTTP 500.
+- Errors about a faulty parameter report that parameter as the `errorType`, like on the original server.
 
 ### Verified to agree (measured)
 
-| Behaviour                              | Result                    |
-| -------------------------------------- | ------------------------- |
-| `rate` clamps to 0-5                   | `rating=127` stored as 5  |
-| `get_art` unknown id answers 404       | HTTP 404, JSON message    |
-| Playlist actions on a missing playlist | `4704` not found          |
-| `goodbye` ends the session             | later calls answer `4701` |
+| Behaviour                                                               | Result                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------- |
+| `rate` clamps to 0-5                                                    | `rating=127` stored as 5                             |
+| `get_art` unknown id answers 404                                        | HTTP 404, JSON message                               |
+| Playlist actions on a missing playlist                                  | `4704` not found                                     |
+| `goodbye` ends the session                                              | later calls answer `4701`, also with a Bearer header |
+| `playlist_edit` refuses an unknown owner or type                        | `4710` "Nothing was changed"                         |
+| `playlist_edit` with a missing song in `items`                          | `4704`, the playlist is left intact                  |
+| `playlist_remove_song` naming nothing                                   | `4710`                                               |
+| `bookmark_create` returns the bookmark                                  | the created bookmark                                 |
+| `bookmark_edit` without `client`                                        | keeps the stored client                              |
+| `ping` without `version`                                                | leaves the session version alone                     |
+| `stats` filters `flagged`, `highest`, `frequent`, `recent`, `forgotten` | all answer                                           |
+
+Our `ping` ignores a `version` argument altogether, while the original server switches the session to that version.
+`flag` has no `date` argument, so a future date cannot pin a favourite to the top of newest lists.
 
 ### Not yet verified
 
 Each of these needs a test against the live server before a verdict is recorded.
 
-- `playlist_edit`: an unknown `owner` is refused, a non-existent song in `items` is refused before any track is
-  replaced, and an invalid `type` is refused.
-- `playlist_generate`: an unknown `album` or `artist` returns nothing, `album` and `artist` match by id, and `offset`
-  applies before `limit`.
-- `playlist_remove_song` naming no item, track or clear is refused.
-- `bookmark_create` returns the created bookmark; `bookmark_edit` without `client` keeps the stored client.
-- `flag` with a future `date` must not pin the favourite to the top of newest lists.
-- `stats`: `filter=flagged` for the user asked about, and the real `total_count` for `highest`, `frequent`, `recent`,
-  `forgotten`.
-- `genre_songs`, `song_tags` and `url_to_song` treat disabled songs like unknown ids (we have no disabled songs, so
-  probably not applicable).
+- `stats` `filter=flagged` for another user than the caller and the real `total_count` of the stats filters.
 - `advanced_search` `other_user` operators 7 to 9 (rated 4, 3 or 2 stars or more) and the `artist` filter of the
   playlists `cond`.
+- `handshake` of a disabled account is refused.
+- `genre_songs`, `song_tags` and `url_to_song` treat disabled songs like unknown ids (we have no disabled songs, so
+  probably not applicable).
 - `get_lyrics`: one failing plugin must not fail the request (we have no plugins).
-- Request parameters as a JSON body on POST, PUT, PATCH and DELETE; the `Authorization: Bearer` and `APIKey` headers;
-  secrets in the query string deprecated.
-- `ping` without `version` leaves the session version alone; `handshake` of a disabled account is refused.
 - Browse sorts added in 6.9.3: `playlist` `creation_date`, `album`, `artist` and `podcast` `total_skip`, `artist`
-  `last_update`. They depend on `sort` support and on the missing data.
+  `last_update`. They depend on the missing data.
 
 ### Not applicable
 

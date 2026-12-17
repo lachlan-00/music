@@ -1,0 +1,64 @@
+Feature: Ampache API - Request validation
+  In order to get understandable errors
+  As a client
+  I need invalid input to be rejected like on the original Ampache server
+
+
+  Scenario: A flag value which is not a boolean is rejected
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "type" with value "song"
+    And I specify the parameter "id" with value "1"
+    And I specify the parameter "flag" with value "maybe"
+    And I request the "flag" resource expecting an error
+    Then the error code should be "4710" of type "flag"
+
+
+  Scenario: The type of an object is not case sensitive
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "limit" with value "1"
+    And I request the "songs" resource
+    And I store the "@id" of the first result as "songId"
+    And I specify the parameter "type" with value "Song"
+    And I specify the parameter "id" with value ":songId"
+    And I specify the parameter "rating" with value "0"
+    And I request the "rate" resource
+    Then the response should not be an error
+
+
+  Scenario: A playlist with an unknown type is rejected
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "name" with value "Validation test"
+    And I specify the parameter "type" with value "secret"
+    And I request the "playlist_create" resource expecting an error
+    Then the error code should be "4710" of type "type"
+
+
+  Scenario: A playlist without a name is rejected
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "name" with value ""
+    And I request the "playlist_create" resource expecting an error
+    Then the error code should be "4710" of type "system"
+
+
+  Scenario: A live stream with an invalid home page URL is rejected
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "name" with value "Validation test"
+    And I specify the parameter "url" with value "http://invalid.example/stream.mp3"
+    And I specify the parameter "site_url" with value "not a url"
+    And I request the "live_stream_create" resource expecting an error
+    Then the error code should be "4710" of type "site_url"
+
+
+  Scenario: A search for the album disks gives an empty result
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "type" with value "album_disk"
+    And I request the "search" resource
+    Then the response should not be an error
+
+
+  Scenario: A playlist generated for an unknown album is empty
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "album" with value "99999"
+    And I specify the parameter "format" with value "index"
+    And I request the "playlist_generate" resource
+    Then the response should not be an error
