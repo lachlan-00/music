@@ -7,10 +7,16 @@
   * OpenSubsonic extension [topSongsByArtistId](https://opensubsonic.github.io/pr/299/docs/extensions/topsongsbyartistid/)
 - Scrobbling to ListenBrainz
   [#69](https://github.com/nc-music/music/issues/69)
-- Ampache API: the arguments `sort` and `cond` on the actions `songs`, `albums`, `artists`, `playlists`, `podcasts`, `genres`, `live_streams`, `labels` and `index`. The supported sort criteria are `name`, `id`, `addition_time`, `artist`, `rating`, `total_count` and `last_played` (depending on the entity type) and the supported conditions are `like`, `alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt` and `update_lt`.
+- Ampache API: the arguments `sort` and `cond` on the list actions (all except `stats` and `catalogs`), including `index`, `list`, `browse` and the actions listing the children of one entity. The supported sort criteria are `name`, `id`, `addition_time`, `artist`, `rating`, `total_count` and `last_played` (depending on the entity type) and the supported conditions are `like`, `alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt` and `update_lt`.
 - Ampache API: the actions `search_group`, `podcast_edit`, `podcast_episode_delete` and `get_external_metadata` (the last one answers with the Last.fm data of a song, album or artist when Last.fm is configured).
+- Ampache API:
+  * The API6 version reported is `6.9.3` (`693001`)
+  * The actions `index`, `get_indexes` and `list` include the smart list "All tracks" for playlists, unless `hide_search` is set
+  * The action `scrobble` uses `songmbid`, `artistmbid` and `albummbid` to pick one song when several match the names
 
 ### Changed
+- Ampache API6: `averagerating` is the user's own rating or `null`, album and artist `playcount` is the sum over their songs, and album `original_year`, `songartists` and `type` are filled from the library
+- Ampache API: the action `song_tags` returns `mb_albumartistid`, and `record_play` refuses a `user` other than the caller
 - An image file named after an artist no longer doubles as the cover of the album in the same folder, unless the folder has no other image. A rescan is needed for this to take effect on an existing library.
   [#102](https://github.com/nc-music/music/issues/102) @lachlan-00
 - Show the name of the account used with the scrobbling service in the Settings view (old Last.fm sessions have to be reconnected to show this)
