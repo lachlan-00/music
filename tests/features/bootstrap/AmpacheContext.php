@@ -15,6 +15,9 @@
 use Behat\Behat\Context\Context;
 use Behat\Behat\Context\SnippetAcceptingContext;
 use Behat\Gherkin\Node\TableNode;
+use OCA\Music\Tests\Utility\Api6SchemaValidator;
+
+require_once __DIR__ . '/../../php/utility/Api6SchemaValidator.php';
 
 /**
  * Defines application features from the specific context.
@@ -120,6 +123,20 @@ class AmpacheContext implements Context, SnippetAcceptingContext {
 			throw new Exception("No '$key' in the first result" . PHP_EOL . $this->xml->asXML());
 		}
 		$this->storedValues[$name] = $found[0]->__toString();
+	}
+
+	/**
+	 * The JSON counterpart of the step "I store the :key of the first result as :name". The value is
+	 * addressed with the same dot-separated path as in "the JSON path :path should be :expected".
+	 *
+	 * @Then I store the JSON path :path as :name
+	 */
+	public function iStoreTheJsonPathAs($path, $name) {
+		$value = $this->jsonValueAt($path);
+		if (!\is_scalar($value)) {
+			throw new Exception("Expected a scalar at '$path' but got " . \gettype($value) . PHP_EOL . \json_encode($this->json));
+		}
+		$this->storedValues[$name] = (string)$value;
 	}
 
 	/**
@@ -350,6 +367,56 @@ class AmpacheContext implements Context, SnippetAcceptingContext {
 		if ($actual !== null) {
 			throw new Exception("Expected null at '$path' but got " . \gettype($actual)
 								. ' ' . \var_export($actual, true) . PHP_EOL . \json_encode($this->json));
+		}
+	}
+
+	/**
+	 * Check the latest JSON response against a schema of the Ampache API6 OpenAPI document, see
+	 * `tests/features/schemas/`.
+	 *
+	 * The gaps we have not closed yet are listed in `api6-known-gaps.json`, keyed by the requested
+	 * resource and the schema. The step fails both on a violation which is not listed (a regression or a
+	 * newly discovered gap) and on a listed one which no longer occurs (a closed gap, to be removed from
+	 * the list), so the list can only shrink as the implementation improves.
+	 *
+	 * With the environment variable API6_CONTRACT_RECORD=1, the step instead writes the observed violations
+	 * to the list and passes. This is how the list is created or refreshed against a live server.
+	 *
+	 * @Then the JSON response should conform to the API6 schema :schema
+	 */
+	public function theJsonResponseShouldConformToTheApi6Schema($schema) {
+		$schemaDir = __DIR__ . '/../schemas';
+		$validator = Api6SchemaValidator::fromFile($schemaDir . '/ampache-api6.schemas.json');
+		$observed = $validator->validate($this->json, $schema);
+
+		$knownGapsFile = $schemaDir . '/api6-known-gaps.json';
+		$allKnown = \json_decode(\file_get_contents($knownGapsFile), true) ?? [];
+		$key = $this->resource . ' ' . $schema;
+
+		if (\getenv('API6_CONTRACT_RECORD') === '1') {
+			if (empty($observed)) {
+				unset($allKnown[$key]);
+			} else {
+				$allKnown[$key] = $observed;
+			}
+			\ksort($allKnown);
+			\file_put_contents($knownGapsFile, \json_encode($allKnown, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+			return;
+		}
+
+		$known = $allKnown[$key] ?? [];
+		$unexpected = \array_diff($observed, $known);
+		$closed = \array_diff($known, $observed);
+
+		$problems = [];
+		if (!empty($unexpected)) {
+			$problems[] = "Violations of the API6 schema $schema which are not known gaps:\n  " . \implode("\n  ", $unexpected);
+		}
+		if (!empty($closed)) {
+			$problems[] = "Known gaps of '$key' which no longer occur, remove them from api6-known-gaps.json:\n  " . \implode("\n  ", $closed);
+		}
+		if (!empty($problems)) {
+			throw new Exception(\implode("\n", $problems) . PHP_EOL . \json_encode($this->json));
 		}
 	}
 

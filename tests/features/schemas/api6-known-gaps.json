@@ -1,0 +1,135 @@
+{
+    "album AlbumObject": [
+        "$ has undeclared 'preciserating'",
+        "$ missing 'addition_time'",
+        "$ missing 'averagerating'",
+        "$ missing 'barcode'",
+        "$ missing 'catalog_number'",
+        "$ missing 'original_year'",
+        "$ missing 'playcount'",
+        "$ missing 'release_status'",
+        "$ missing 'skipcount'",
+        "$ missing 'type'",
+        "$ missing 'version'",
+        "$.genre[] has undeclared 'count'",
+        "$.tracks is null but the schema does not allow null"
+    ],
+    "albums AlbumsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.album[] has undeclared 'preciserating'",
+        "$.album[] missing 'addition_time'",
+        "$.album[] missing 'averagerating'",
+        "$.album[] missing 'barcode'",
+        "$.album[] missing 'catalog_number'",
+        "$.album[] missing 'original_year'",
+        "$.album[] missing 'playcount'",
+        "$.album[] missing 'release_status'",
+        "$.album[] missing 'skipcount'",
+        "$.album[] missing 'type'",
+        "$.album[] missing 'version'",
+        "$.album[].genre[] has undeclared 'count'",
+        "$.album[].tracks is null but the schema does not allow null"
+    ],
+    "artist ArtistObject": [
+        "$ has undeclared 'preciserating'",
+        "$ missing 'addition_time'",
+        "$ missing 'averagerating'",
+        "$ missing 'last_update'",
+        "$ missing 'placeformed'",
+        "$ missing 'playcount'",
+        "$ missing 'skipcount'",
+        "$ missing 'summary'",
+        "$ missing 'yearformed'",
+        "$.albums is null but the schema does not allow null",
+        "$.genre[] has undeclared 'count'",
+        "$.songs is null but the schema does not allow null"
+    ],
+    "artists ArtistsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.artist[] has undeclared 'preciserating'",
+        "$.artist[] missing 'addition_time'",
+        "$.artist[] missing 'averagerating'",
+        "$.artist[] missing 'last_update'",
+        "$.artist[] missing 'placeformed'",
+        "$.artist[] missing 'playcount'",
+        "$.artist[] missing 'skipcount'",
+        "$.artist[] missing 'summary'",
+        "$.artist[] missing 'yearformed'",
+        "$.artist[].albums is null but the schema does not allow null",
+        "$.artist[].genre[] has undeclared 'count'",
+        "$.artist[].songs is null but the schema does not allow null"
+    ],
+    "genres GenresResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'"
+    ],
+    "labels LabelsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.label[] missing 'active'",
+        "$.label[] missing 'art'",
+        "$.label[] missing 'country'",
+        "$.label[] missing 'creation_date'",
+        "$.label[] missing 'has_art'",
+        "$.label[] missing 'mbid'",
+        "$.label[].external_link is null but the schema does not allow null"
+    ],
+    "live_stream_create LiveStreamObject": [
+        "$ missing 'catalog'",
+        "$ missing 'codec'"
+    ],
+    "live_streams LiveStreamsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.live_stream[] missing 'catalog'",
+        "$.live_stream[] missing 'codec'"
+    ],
+    "playlist_create PlaylistObject": [
+        "$ missing 'averagerating'",
+        "$ missing 'creation_date'",
+        "$ missing 'time'"
+    ],
+    "playlists PlaylistsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.playlist[] missing 'averagerating'",
+        "$.playlist[] missing 'creation_date'",
+        "$.playlist[] missing 'time'"
+    ],
+    "podcasts PodcastsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'"
+    ],
+    "song SongObject": [
+        "$ missing 'addition_time'",
+        "$ missing 'averagerating'",
+        "$ missing 'catalog'",
+        "$ missing 'channels'",
+        "$ missing 'disksubtitle'",
+        "$ missing 'license'",
+        "$ missing 'skipcount'",
+        "$ missing 'update_time'",
+        "$.albumartist.prefix is null but the schema does not allow null",
+        "$.artist.prefix is null but the schema does not allow null",
+        "$.artists[].prefix is null but the schema does not allow null",
+        "$.genre[] has undeclared 'count'"
+    ],
+    "songs SongsResponse": [
+        "$ missing 'md5'",
+        "$ missing 'total_count'",
+        "$.song[] missing 'addition_time'",
+        "$.song[] missing 'averagerating'",
+        "$.song[] missing 'catalog'",
+        "$.song[] missing 'channels'",
+        "$.song[] missing 'disksubtitle'",
+        "$.song[] missing 'license'",
+        "$.song[] missing 'skipcount'",
+        "$.song[] missing 'update_time'",
+        "$.song[].albumartist.prefix is null but the schema does not allow null",
+        "$.song[].artist.prefix is null but the schema does not allow null",
+        "$.song[].artists[].prefix is null but the schema does not allow null",
+        "$.song[].genre[] has undeclared 'count'"
+    ]
+}
