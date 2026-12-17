@@ -8,7 +8,7 @@ Feature: Ampache API - Unsupported actions
 
 
   Scenario Outline: An unsupported action is rejected on API6 with the HTTP status
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I request the "<action>" resource expecting an error
     Then the response status should be "400"
     And the error code should be "4705" of type "system"

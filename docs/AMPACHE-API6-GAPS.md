@@ -42,7 +42,8 @@ machine-checked list of the deviations of the objects that the scenarios cover.
 | REST aliases defined by API6 (`REST_ACTION`) | 37    |
 
 85 implemented plus 47 missing make the 132 canonical actions; the 92 actions we serve are those 85 and the 7 which
-API6 does not have. We report `API6_VERSION = '6.8.0'`; the target is `6.9.3`. The 37 REST aliases (for example
+API6 does not have. We report `API6_VERSION = '6.9.3'` (numeric `693001`) since 2026-12-17, which claims the
+conformance this document measures, including the open gaps listed in it. The 37 REST aliases (for example
 `playlists_create` for `playlist_create`) are listed in the same method map as the canonical actions, so a real
 Ampache server accepts them as `?action=` values. None is accepted here.
 

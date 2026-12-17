@@ -14,7 +14,7 @@ Feature: Ampache API 6 - Response contract
 
 
   Scenario: Songs
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "limit" with value "3"
     And I request the "songs" resource in JSON format
     Then the JSON response should conform to the API6 schema "SongsResponse"
@@ -25,7 +25,7 @@ Feature: Ampache API 6 - Response contract
 
 
   Scenario: Albums
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "limit" with value "3"
     And I request the "albums" resource in JSON format
     Then the JSON response should conform to the API6 schema "AlbumsResponse"
@@ -36,7 +36,7 @@ Feature: Ampache API 6 - Response contract
 
 
   Scenario: Artists
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "limit" with value "3"
     And I request the "artists" resource in JSON format
     Then the JSON response should conform to the API6 schema "ArtistsResponse"
@@ -47,25 +47,25 @@ Feature: Ampache API 6 - Response contract
 
 
   Scenario: Genres
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I request the "genres" resource in JSON format
     Then the JSON response should conform to the API6 schema "GenresResponse"
 
 
   Scenario: Record labels
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I request the "labels" resource in JSON format
     Then the JSON response should conform to the API6 schema "LabelsResponse"
 
 
   Scenario: Podcasts
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I request the "podcasts" resource in JSON format
     Then the JSON response should conform to the API6 schema "PodcastsResponse"
 
 
   Scenario: Live streams
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "name" with value "Behat Contract Radio"
     And I specify the parameter "url" with value "https://cdn.jsdelivr.net/gh/lunu-bounir/audio-equalizer/test/both.ogg"
     And I request the "live_stream_create" resource in JSON format
@@ -79,7 +79,7 @@ Feature: Ampache API 6 - Response contract
 
 
   Scenario: Playlists
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "name" with value "Behat Contract Playlist"
     And I request the "playlist_create" resource in JSON format
     Then the JSON response should conform to the API6 schema "PlaylistObject"

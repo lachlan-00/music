@@ -45,7 +45,7 @@ Feature: Ampache API - Albums
 
 
   Scenario: An empty value of a required parameter is rejected like a missing one
-    Given I am logged in with API version "6.8.0"
+    Given I am logged in with API version "6.9.3"
     When I specify the parameter "filter" with value ""
     And I request the "album" resource expecting an error
     Then the error code should be "4710" of type "system"

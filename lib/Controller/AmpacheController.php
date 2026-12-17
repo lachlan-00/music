@@ -106,7 +106,8 @@ class AmpacheController extends ApiController {
 
 	public const API4_VERSION = '4.4.0';
 	public const API5_VERSION = '5.6.0';
-	public const API6_VERSION = '6.8.0';
+	public const API6_VERSION = '6.9.3';
+	public const API6_VERSION_NUMERIC = '693001';
 	public const API_MIN_COMPATIBLE_VERSION = '350001';
 
 	/**
@@ -3077,7 +3078,8 @@ class AmpacheController extends ApiController {
 		$reqVersion = $this->requestedApiVersion();
 		if (($reqVersion !== null && \preg_match('/^\d\d\d\d\d\d$/', $reqVersion) === 1)
 			|| ($reqVersion === null && $ver === self::API4_VERSION)) {
-			$ver = \str_replace('.', '', $ver) . '000';
+			// the numeric form of the API6 version is not derived from the string, but fixed like on the original server
+			$ver = ($this->apiMajorVersion() === 6) ? self::API6_VERSION_NUMERIC : \str_replace('.', '', $ver) . '000';
 		}
 
 		return $ver;
