@@ -21,6 +21,7 @@ class RequestParameterExtractor {
 		private IRequest $request,
 		private array $customFilters = [],
 		private array $paramAliases = [],
+		private bool $emptyIsMissing = false,
 	) {
 	}
 
@@ -61,6 +62,12 @@ class RequestParameterExtractor {
 			$parameterValue = $this->customFilters[$paramName]($parameterValue);
 		}
 
+		// The Ampache API treats an empty value of a required parameter like a missing one
+		if ($this->emptyIsMissing && ($parameterValue === '' || $parameterValue === [])
+				&& !$parameter->isOptional() && !$parameter->allowsNull()) {
+			throw new RequestParameterExtractorException("Required parameter '$paramName' missing");
+		}
+
 		if ($parameterValue === null) {
 			if ($parameter->isOptional()) {
 				$parameterValue = $parameter->getDefaultValue();
@@ -69,7 +76,10 @@ class RequestParameterExtractor {
 			}
 		} else {
 			// cast non-null values to requested type
-			if ($typeName === 'int' || $typeName === 'integer') {
+			if ($typeName === 'string' && \is_scalar($parameterValue)) {
+				// a JSON request body may contain numbers and booleans, too
+				$parameterValue = \is_bool($parameterValue) ? (string)(int)$parameterValue : (string)$parameterValue;
+			} elseif ($typeName === 'int' || $typeName === 'integer') {
 				$parameterValue = (int)$parameterValue;
 			} elseif ($typeName === 'bool' || $typeName === 'boolean') {
 				$parameterValue = \filter_var($parameterValue, FILTER_VALIDATE_BOOLEAN);

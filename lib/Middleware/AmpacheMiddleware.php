@@ -87,10 +87,12 @@ class AmpacheMiddleware extends Middleware {
 	}
 
 	private function handleHandshake(AmpacheController $controller) : void {
-		$user = $this->request->getParam('user');
+		// a JSON request body may contain typed values, hence the string casts
+		$toStringOrNull = fn ($value) => ($value === null || $value === '') ? null : (string)$value;
+		$user = $toStringOrNull($this->request->getParam('user'));
 		$timestamp = (int)$this->request->getParam('timestamp');
-		$auth = $this->request->getParam('auth') ?: $this->getTokenFromHeader();
-		$version = $this->request->getParam('version');
+		$auth = $toStringOrNull($this->request->getParam('auth')) ?: $this->getTokenFromHeader();
+		$version = $toStringOrNull($this->request->getParam('version'));
 
 		$expiryDate = \time() + $this->sessionExpiryTime;
 		// TODO: The expiry timestamp is currently saved in the database as an unsigned integer.
@@ -207,12 +209,15 @@ class AmpacheMiddleware extends Middleware {
 		// use the native PHP API for this. Apparently, the getallheaders() function is not available
 		// on non-Apache servers (e.g. nginx) prior to PHP 7.3.
 		$authHeader = \getallheaders()['Authorization'] ?? '';
-		$prefix = 'Bearer ';
-		if (StringUtil::startsWith($authHeader, $prefix)) {
-			return \substr($authHeader, \strlen($prefix));
-		} else {
-			return null;
+
+		// Like the original Ampache server, accept the token as `Authorization: Bearer <token>`,
+		// as `Authorization: ApiKey <token>` or in the separate header `auth: <token>`
+		if (\preg_match('/^(?:Bearer|ApiKey)\s+(\S+)/i', $authHeader, $matches)) {
+			return $matches[1];
 		}
+
+		$token = $this->request->getHeader('auth');
+		return empty($token) ? null : $token;
 	}
 
 	/**

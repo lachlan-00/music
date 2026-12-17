@@ -27,6 +27,9 @@
 - Ampache API:
   * A negative `offset` caused an internal server error, it is now ignored like on the original Ampache server
   * A request with an empty or missing `action` is now treated as `ping` instead of failing
+  * An empty value of a required parameter is now rejected as a bad request (`4710`), like a missing one
+  * The token may be passed also as `Authorization: ApiKey <token>` or in the header `auth`, and the request parameters may be sent as a JSON body
+  * Unexpected server errors now report the code `4702` instead of `5000` which is not an Ampache error code
 
 ## 3.3.1 - 2026-11-08
 

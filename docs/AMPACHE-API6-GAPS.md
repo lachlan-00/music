@@ -190,10 +190,11 @@ list action. The contract record keeps these properties listed as known gaps.
 The handshake row is a deliberate leniency: old clients that send an odd `version` keep working, so it stays as it is.
 A negative `offset` and a request without `action` (both fixed on branch `api6-final`) used to fail here.
 
-Error codes are produced by mapping HTTP-style codes through `AmpacheController::mapApiV4ErrorToV5()`. The codes seen
-in the measurements above (`4701`, `4704`, `4705`, `4706`, `4710`) agree with `ErrorCodeEnum`. Not yet audited:
-`4700`, `4702`, `4703` and `4742`. `errorType` is `system` for server configuration, `account` for authentication and
-permission, and otherwise the name of the offending parameter; every measured error above reports `system`.
+Error codes are produced by mapping HTTP-style codes through `AmpacheController::mapApiV4ErrorToV5()`. Audited against
+the reference `ErrorCodeEnum`: `4701`, `4703`, `4704`, `4705`, `4706`, `4710`, `4742` and `4700` map the same way, and
+an unexpected error now reports `4702` (it used to be `5000`). `errorType` is `system` for server configuration,
+`account` for authentication and permission, and otherwise the name of the offending parameter; every error measured
+here reports `system`, which was not compared further.
 
 ## Parameter gaps
 

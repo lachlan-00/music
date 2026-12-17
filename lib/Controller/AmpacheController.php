@@ -266,10 +266,10 @@ class AmpacheController extends ApiController {
 			$reflection = new \ReflectionMethod($this, $action);
 			if (!empty($reflection->getAttributes(AmpacheAPI::class))) {
 				// custom "filter" which modifies the value of the request argument `limit`
-				$limitFilter = function (?string $value) : int {
+				$limitFilter = function (string|int|null $value) : int {
 					// The value "none" is is interpreted as "no limit".
 					// Any other non-integer values and integer value 0 are interpreted as the default limit of 5000 entries
-					if (StringUtil::caselessEqual($value, 'none')) {
+					if (\is_string($value) && StringUtil::caselessEqual($value, 'none')) {
 						$value = Util::SINT32_MAX;
 					} else {
 						$value = (int)$value;
@@ -282,11 +282,11 @@ class AmpacheController extends ApiController {
 
 				// custom "filter" which modifies the value of the request argument `offset`:
 				// a negative or non-numeric offset is ignored, as on the original Ampache server
-				$offsetFilter = fn (?string $value) : ?int => ($value === null) ? null : \max(0, (int)$value);
+				$offsetFilter = fn (string|int|null $value) : ?int => ($value === null) ? null : \max(0, (int)$value);
 
 				$paramAliases = self::PARAM_ALIASES[$action] ?? [];
 				$parameterExtractor = new RequestParameterExtractor(
-					$this->request, ['limit' => $limitFilter, 'offset' => $offsetFilter], $paramAliases);
+					$this->request, ['limit' => $limitFilter, 'offset' => $offsetFilter], $paramAliases, emptyIsMissing: true);
 				try {
 					$parameterValues = $parameterExtractor->getParametersForMethod($reflection);
 				} catch (RequestParameterExtractorException $ex) {
@@ -2616,7 +2616,7 @@ class AmpacheController extends ApiController {
 			case 410:	return 4706;	// deprecated
 			case 412:	return 4742;	// failed access check
 			case 501:	return 4700;	// access control not enabled
-			default:	return 5000;	// unexpected (not part of the API spec)
+			default:	return 4702;	// generic error
 		}
 	}
 }
