@@ -71,3 +71,16 @@ Feature: Ampache API - Request validation
     And I specify the parameter "username" with value "someone_else"
     And I request the "stats" resource expecting an error
     Then the error code should be "4703" of type "system"
+
+
+  Scenario Outline: The songs, albums and artists of an unknown genre are not found
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "filter" with value "99999"
+    And I request the "<action>" resource expecting an error
+    Then the error code should be "4704" of type "system"
+
+    Examples:
+      | action        |
+      | genre_songs   |
+      | genre_albums  |
+      | genre_artists |

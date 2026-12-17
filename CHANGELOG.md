@@ -33,6 +33,7 @@
   * Unexpected server errors now report the code `4702` instead of `5000` which is not an Ampache error code
   * Invalid input is now rejected like on the original Ampache server: an empty playlist name or an unknown playlist type, a `flag` value which is not a boolean, and an invalid `url` or `site_url` of a live stream. The argument `type` of `flag` and `rate` is not case sensitive, and a search for the type `album_disk` gives an empty result.
   * The action `playlist_generate` failed with an internal server error when nothing matched the criteria
+  * The actions `genre_songs`, `genre_albums` and `genre_artists` answer "not found" for a genre which does not exist instead of an empty list
   * A disabled Nextcloud account can no longer use the API, a `ping` with a `version` switches the session to that API version, and the action `stats` refuses the `username` or `user_id` of another user
   * The podcast property `generator` is now stored from the RSS feed and shown on API6 (existing channels get it when their feed is next refreshed)
   * API6 responses now have every property of the API6 specification (with a neutral value for the data the app does not have), no extra `preciserating` on albums, artists and podcasts, no `count` in the genre items, and an empty array instead of `null` for the child objects which were not included

@@ -35,14 +35,16 @@ machine-checked list of the deviations of the objects that the scenarios cover.
 |                                              | Count |
 | -------------------------------------------- | ----- |
 | API6 canonical actions (derived)             | 132   |
-| Implemented here                             | 88    |
-| Missing                                      | 51    |
-| Implemented here but not part of API6        | 7     |
+| Of those implemented here                    | 81    |
+| Of those missing                             | 51    |
+| Actions we serve in total                    | 88    |
+| Served here but not part of API6             | 7     |
 | REST aliases defined by API6 (`REST_ACTION`) | 37    |
 
-88 and 51 do not add up to 132 because 7 of our actions are outside API6. We report `API6_VERSION = '6.8.0'`; the
-target is `6.9.3`. The 37 REST aliases (for example `playlists_create` for `playlist_create`) only exist for Ampache's
-REST rewrite. They work as `?action=` values on a real Ampache server and none is accepted here.
+81 implemented plus 51 missing make the 132 canonical actions; the 88 actions we serve are those 81 and the 7 which
+API6 does not have. We report `API6_VERSION = '6.8.0'`; the target is `6.9.3`. The 37 REST aliases (for example
+`playlists_create` for `playlist_create`) are listed in the same method map as the canonical actions, so a real
+Ampache server accepts them as `?action=` values. None is accepted here.
 
 ## Missing actions
 
@@ -216,6 +218,7 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 - `playlist_generate` with an album or artist that does not exist, or any other empty result, no longer fails with an
   HTTP 500.
 - Errors about a faulty parameter report that parameter as the `errorType`, like on the original server.
+- `genre_songs`, `genre_albums` and `genre_artists` answer `4704` for a genre which does not exist.
 - A disabled Nextcloud account is refused at the handshake and on every call of an older session (`4701`).
 - `ping` with a `version` switches the session to that API version, a value which is not a version is ignored.
 - `stats` with the `username` or `user_id` of another user is refused (`4703`), like `user`.
@@ -241,16 +244,17 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 rule of the song search (operators 7 to 9) compares the ratings of other users, which this app does not expose, so it
 is not applicable.
 
-### Not yet verified
+### Open items, measured
 
-Each of these needs a test against the live server before a verdict is recorded.
-
-- The real `total_count` of the stats filters, and the `artist` filter of the playlists `cond`.
-- `genre_songs`, `song_tags` and `url_to_song` treat disabled songs like unknown ids (we have no disabled songs, so
-  probably not applicable).
-- `get_lyrics`: one failing plugin must not fail the request (we have no plugins).
-- Browse sorts added in 6.9.3: `playlist` `creation_date`, `album`, `artist` and `podcast` `total_skip`, `artist`
-  `last_update`. They depend on the missing data.
+- The sort criteria added in 6.9.3 (`creation_date` of playlists, `total_skip` of albums, artists and podcasts,
+  `last_update` of artists) are accepted and ignored, because `sort` supports only the criteria listed above.
+- The `artist` condition of the playlists `cond` is ignored, as is every `cond` key outside the supported list.
+- The stats filters `flagged`, `highest`, `frequent`, `recent`, `forgotten` and `random` all answer, and `flagged` and
+  `highest` list a song after it was flagged or rated 5. The XML `total_count` is the result count, see "Protocol-
+  level gaps".
+- `get_lyrics` accepts `plugins` and ignores it, as we have no plugins, and `song_tags`, `get_lyrics` and
+  `url_to_song` answer `4704` or `4710` for an id or a URL which does not exist. We have no disabled songs, so the
+  disabled song rules do not apply.
 
 ### Not applicable
 

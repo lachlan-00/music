@@ -1301,18 +1301,21 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function tag_artists(int $filter, int $limit, int $offset = 0) : array {
+		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
 		$artists = $this->artistBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
 		return $this->renderArtists($artists);
 	}
 
 	#[AmpacheAPI]
 	protected function tag_albums(int $filter, int $limit, int $offset = 0) : array {
+		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
 		$albums = $this->albumBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
 		return $this->renderAlbums($albums);
 	}
 
 	#[AmpacheAPI]
 	protected function tag_songs(int $filter, int $limit, int $offset = 0) : array {
+		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
 		$tracks = $this->trackBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
 		return $this->renderSongs($tracks);
 	}
