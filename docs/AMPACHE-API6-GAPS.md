@@ -115,7 +115,7 @@ for. These are the remaining discrepancies with the original server.
 - **playlist**: `averagerating` (null)
 - **live_stream**: `codec` (null)
 - **label**: `art`, `mbid`, `country` (null), `has_art` (false), `active` (true)
-- **podcast**: `generator` (empty), `playcount`, `skipcount` (0)
+- **podcast**: `playcount`, `skipcount` (0)
 - **podcast_episode**: `category`, `channels` (null), `rate`, `playcount`, `skipcount` (0), `played` ("0")
 
 ### Behaviour notes

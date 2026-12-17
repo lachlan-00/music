@@ -31,6 +31,7 @@
   * An empty value of a required parameter is now rejected as a bad request (`4710`), like a missing one
   * The token may be passed also as `Authorization: ApiKey <token>` or in the header `auth`, and the request parameters may be sent as a JSON body
   * Unexpected server errors now report the code `4702` instead of `5000` which is not an Ampache error code
+  * The podcast property `generator` is now stored from the RSS feed and shown on API6 (existing channels get it when their feed is next refreshed)
   * API6 responses now have every property of the API6 specification (with a neutral value for the data the app does not have), no extra `preciserating` on albums, artists and podcasts, no `count` in the genre items, and an empty array instead of `null` for the child objects which were not included
   * The action `player` accepts the state `pause`, the action `albums` accepts a comma separated list in the argument `include`, and the arguments `limit` and `offset` are supported on `bookmarks` and `now_playing` and `add` and `update` on `labels` and `live_streams`
 

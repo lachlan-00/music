@@ -36,6 +36,8 @@ use OCP\IURLGenerator;
  * @method void setLanguage(?string $language)
  * @method ?string getCopyright()
  * @method void setCopyright(?string $copyright)
+ * @method ?string getGenerator()
+ * @method void setGenerator(?string $generator)
  * @method ?string getAuthor()
  * @method void setAuthor(?string $author)
  * @method ?string getDescription()
@@ -60,6 +62,7 @@ class PodcastChannel extends Entity {
 	public ?string $linkUrl = null;
 	public ?string $language = null;
 	public ?string $copyright = null;
+	public ?string $generator = null;
 	public ?string $author = null;
 	public ?string $description = null;
 	public ?string $imageUrl = null;

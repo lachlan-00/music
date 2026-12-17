@@ -2444,7 +2444,7 @@ class AmpacheController extends ApiController {
 					$apiChannel[$key] ??= '';
 				}
 				$apiChannel += [
-					'generator'    => '',
+					'generator'    => $channel->getGenerator() ?? '',
 					'episodecount' => $episodeCounts[$channel->getId()] ?? 0,
 					'playcount'    => 0,
 					'skipcount'    => 0,

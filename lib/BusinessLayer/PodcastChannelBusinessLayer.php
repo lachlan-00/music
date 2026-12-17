@@ -128,6 +128,7 @@ class PodcastChannelBusinessLayer extends BusinessLayer {
 		$channel->setLinkUrl( StringUtil::truncate((string)$xmlNode->link, 2048) );
 		$channel->setLanguage( StringUtil::truncate((string)$xmlNode->language, 32) );
 		$channel->setCopyright( StringUtil::truncate((string)$xmlNode->copyright, 256) );
+		$channel->setGenerator( StringUtil::truncate((string)$xmlNode->generator, 256) );
 		$channel->setAuthor( StringUtil::truncate((string)($xmlNode->author ?: $itunesNodes->author), 256) );
 		$channel->setDescription( (string)($xmlNode->description ?: $itunesNodes->summary) );
 		$channel->setImageUrl( (string)($xmlNode->image->url ?: $itunesNodes->image->attributes()?->href) );
