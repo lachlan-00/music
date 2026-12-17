@@ -273,10 +273,12 @@ abstract class BusinessLayer {
 	 */
 	public function findAllIdsAndNames(string $userId, IL10N $l10n, ?int $parentId = null, ?int $limit = null, ?int $offset = null,
 			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
-			bool $excludeChildless = false, ?string $name = null) : array {
+			bool $excludeChildless = false, ?string $name = null,
+			int $matchMode = MatchMode::Substring, int $sortBy = SortBy::Name, bool $invertSort = false) : array {
 		try {
 			$idsAndNames = $this->mapper->findAllIdsAndNames(
-				$userId, $parentId, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $excludeChildless, $name);
+				$userId, $parentId, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $excludeChildless, $name,
+				$matchMode, $sortBy, $invertSort);
 		} catch (\DomainException $ex) {
 			throw new BusinessLayerException($ex->getMessage());
 		}

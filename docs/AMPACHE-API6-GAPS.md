@@ -190,25 +190,29 @@ Derived from the spec (`x-rpc-mappings` plus each mapped path's parameters), cro
 `Method` classes and our `#[AmpacheAPI]` signatures. The spec merges several REST verbs onto one action, so only gaps
 confirmed in the method class are listed.
 
-| Parameter                             | Actions                            | Status here                        |
-| ------------------------------------- | ---------------------------------- | ---------------------------------- |
-| `cond`, `sort`                        | browse lists (see below)           | partly done: a subset on 9 actions |
-| `show_dupes`                          | `playlists`                        | unsupported                        |
-| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it            |
-| `username`, `user_id`                 | `stats`                            | only the caller; others get `4703` |
-| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | ignored, tracks match by name      |
-| `user`                                | `record_play`                      | unsupported                        |
-| `length`                              | `stream`                           | ignored                            |
-| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private     |
-| `plugins`                             | `get_lyrics`                       | accepted, no effect                |
+| Parameter                             | Actions                            | Status here                                       |
+| ------------------------------------- | ---------------------------------- | ------------------------------------------------- |
+| `cond`, `sort`                        | list actions (see below)           | done on 21 actions, not on `stats` and `catalogs` |
+| `show_dupes`                          | `playlists`                        | unsupported                                       |
+| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it                           |
+| `username`, `user_id`                 | `stats`                            | only the caller; others get `4703`                |
+| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | ignored, tracks match by name                     |
+| `user`                                | `record_play`                      | unsupported                                       |
+| `length`                              | `stream`                           | ignored                                           |
+| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private                    |
+| `plugins`                             | `get_lyrics`                       | accepted, no effect                               |
 
-`cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `podcasts`, `genres`, `live_streams`, `labels`
-and `index`, as an allowlist. Sort criteria: `name`, `title`, `id`, `addition_time`, plus `artist` (songs, albums),
-`rating` (songs, albums, artists, playlists, podcasts) and `total_count`, `last_played` (songs); an unknown criterion
-is ignored. Conditions: `like`, `alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt`, `update_lt`;
-other keys are ignored, and a dedicated argument (`filter`, `add`, `update`) takes precedence. Still without them:
-`list`, `browse`, `get_indexes`, `album_songs`, `artist_albums`, `artist_songs`, `genre_*`, `label_artists`,
-`user_playlists`, `stats` and `catalogs`.
+`cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `user_playlists`, `podcasts`, `podcast_episodes`,
+`genres`, `live_streams`, `labels`, `index`, `get_indexes`, `list`, `browse`, `album_songs`, `artist_albums`,
+`artist_songs`, `genre_songs`, `genre_albums`, `genre_artists` and `label_artists`, as an allowlist. Sort criteria:
+`name`, `title`, `id`, `addition_time`, plus `artist` (songs, albums), `rating` (songs, albums, artists, playlists,
+podcasts) and `total_count`, `last_played` (songs); an unknown criterion is ignored. Conditions: `like`,
+`alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt`, `update_lt`; other keys are ignored, and a
+dedicated argument (`filter`, `add`, `update`) takes precedence. `list` and `browse` sort only by name, age and
+rating, as they read the names and ids alone. The actions listing the children of one entity (`album_songs`,
+`artist_albums`, ...) have a fixed query order, so with `sort` or `cond` they read the whole set of children and
+order, filter and page it in memory. `artist_songs` with `top50` ignores both. Still without them: `stats` (its
+filters define the order) and `catalogs` (two fixed entries).
 
 Argument aliases are handled by `PARAM_ALIASES` in `AmpacheController::dispatch()` and are complete against the
 reference: `id` or `filter` for `flag`, `rate`, `record_play`, `stream`, `download`, `get_art`; `filter` or `id` for

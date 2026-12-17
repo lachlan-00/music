@@ -68,10 +68,11 @@ class ArtistMapper extends BaseMapper {
 	 */
 	public function findAllHavingAlbums(string $userId, int $sortBy = SortBy::Name,
 			?int $limit = null, ?int $offset = null, ?string $name = null, int $matchMode = MatchMode::Exact,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			bool $invertSort = false) : array {
 
 		return $this->findAllWithCondition(
-			'`ownAlbumCount` > 0', $userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			'`ownAlbumCount` > 0', $userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 	}
 
 	/**
@@ -79,10 +80,11 @@ class ArtistMapper extends BaseMapper {
 	 */
 	public function findAllHavingTracks(string $userId, int $sortBy = SortBy::Name,
 			?int $limit = null, ?int $offset = null, ?string $name = null, int $matchMode = MatchMode::Exact,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			bool $invertSort = false) : array {
 
 		return $this->findAllWithCondition(
-			'`trackCount` > 0', $userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			'`trackCount` > 0', $userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 	}
 
 	/**
@@ -91,7 +93,7 @@ class ArtistMapper extends BaseMapper {
 	private function findAllWithCondition(
 			string $condition, string $userId, int $sortBy, ?int $limit, ?int $offset,
 			?string $name, int $matchMode, ?string $createdMin, ?string $createdMax,
-			?string $updatedMin, ?string $updatedMax) : array {
+			?string $updatedMin, ?string $updatedMax, bool $invertSort = false) : array {
 		$params = [$userId];
 
 		if ($name !== null) {
@@ -106,7 +108,7 @@ class ArtistMapper extends BaseMapper {
 			$params = \array_merge($params, $timestampParams);
 		}
 
-		$sql = $this->selectUserEntities($condition, $this->formatSortingClause($sortBy));
+		$sql = $this->selectUserEntities($condition, $this->formatSortingClause($sortBy, $invertSort));
 
 		return $this->findEntities($sql, $params, $limit, $offset);
 	}

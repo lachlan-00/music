@@ -60,9 +60,10 @@ class ArtistBusinessLayer extends BusinessLayer {
 	 */
 	public function findAllHavingAlbums(string $userId, int $sortBy = SortBy::Name,
 			?int $limit = null, ?int $offset = null, ?string $name = null, int $matchMode = MatchMode::Exact,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			bool $invertSort = false) : array {
 		return $this->mapper->findAllHavingAlbums(
-			$userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			$userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 	}
 
 	/**
@@ -77,9 +78,10 @@ class ArtistBusinessLayer extends BusinessLayer {
 	 */
 	public function findAllHavingTracks(string $userId, int $sortBy = SortBy::Name,
 			?int $limit = null, ?int $offset = null, ?string $name = null, int $matchMode = MatchMode::Exact,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			bool $invertSort = false) : array {
 		return $this->mapper->findAllHavingTracks(
-			$userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			$userId, $sortBy, $limit, $offset, $name, $matchMode, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 	}
 
 	/**

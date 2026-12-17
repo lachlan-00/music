@@ -403,20 +403,23 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function get_indexes(string $type, ?string $filter, ?string $add, ?string $update, ?bool $include, int $limit, int $offset = 0) : array {
+	protected function get_indexes(
+			string $type, ?string $filter, ?string $add, ?string $update, ?bool $include, int $limit, int $offset = 0,
+			?string $cond = null, ?string $sort = null) : array {
 		if ($type === 'album_artist' || $type === 'song_artist') {
-			[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
+			$o = $this->resolveListOptions($this->artistBusinessLayer, $filter, false, $add, $update, $sort, $cond);
+			$matchMode = $o['exact'] ? MatchMode::Exact : MatchMode::Substring;
 			if ($type === 'album_artist') {
 				$entities = $this->artistBusinessLayer->findAllHavingAlbums(
-					$this->userId(), SortBy::Name, $limit, $offset, $filter, MatchMode::Substring, $addMin, $addMax, $updateMin, $updateMax);
+					$this->userId(), $o['sortBy'], $limit, $offset, $o['filter'], $matchMode, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 			} else {
 				$entities = $this->artistBusinessLayer->findAllHavingTracks(
-					$this->userId(), SortBy::Name, $limit, $offset, $filter, MatchMode::Substring, $addMin, $addMax, $updateMin, $updateMax);
+					$this->userId(), $o['sortBy'], $limit, $offset, $o['filter'], $matchMode, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 			}
 			$type = 'artist';
 		} else {
 			$businessLayer = $this->getBusinessLayer($type);
-			$entities = $this->findEntities($businessLayer, $filter, false, $limit, $offset, $add, $update);
+			$entities = $this->findEntities($businessLayer, $filter, false, $limit, $offset, $add, $update, $sort, $cond);
 		}
 
 		// We support the 'include' argument only for podcasts. On the original Ampache server, also other types have support but
@@ -438,14 +441,14 @@ class AmpacheController extends ApiController {
 		$userId = $this->userId();
 
 		if ($type === 'album_artist' || $type === 'song_artist') {
-			[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
-			$matchMode = $exact ? MatchMode::Exact : MatchMode::Substring;
+			$o = $this->resolveListOptions($this->artistBusinessLayer, $filter, $exact, $add, $update, $sort, $cond);
+			$matchMode = $o['exact'] ? MatchMode::Exact : MatchMode::Substring;
 			if ($type === 'album_artist') {
 				$entities = $this->artistBusinessLayer->findAllHavingAlbums(
-					$userId, SortBy::Name, $limit, $offset, $filter, $matchMode, $addMin, $addMax, $updateMin, $updateMax);
+					$userId, $o['sortBy'], $limit, $offset, $o['filter'], $matchMode, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 			} else {
 				$entities = $this->artistBusinessLayer->findAllHavingTracks(
-					$userId, SortBy::Name, $limit, $offset, $filter, $matchMode, $addMin, $addMax, $updateMin, $updateMax);
+					$userId, $o['sortBy'], $limit, $offset, $o['filter'], $matchMode, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 			}
 		} else {
 			$businessLayer = $this->getBusinessLayer($type);
@@ -472,17 +475,19 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function list(string $type, ?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0) : array {
+	protected function list(
+			string $type, ?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0,
+			?string $cond = null, ?string $sort = null) : array {
 		$isAlbumArtist = ($type == 'album_artist');
 		if ($isAlbumArtist) {
 			$type = 'artist';
 		}
 
-		[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
-
 		$businessLayer = $this->getBusinessLayer($type);
+		$o = $this->resolveListOptions($businessLayer, $filter, false, $add, $update, $sort, $cond);
 		$entities = $businessLayer->findAllIdsAndNames(
-			$this->userId(), $this->l10n, null, $limit, $offset, $addMin, $addMax, $updateMin, $updateMax, $isAlbumArtist, $filter);
+			$this->userId(), $this->l10n, null, $limit, $offset, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $isAlbumArtist,
+			$o['filter'], $o['exact'] ? MatchMode::Exact : MatchMode::Substring, $o['sortBy'], $o['invertSort']);
 
 		return [
 			'list' => \array_map(
@@ -494,7 +499,8 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function browse(
-			string $type, ?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0, ?string $catalog = null) : array {
+			string $type, ?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0, ?string $catalog = null,
+			?string $cond = null, ?string $sort = null) : array {
 		// The argument `catalog` narrows the children instead of addressing the parent. Both of our catalogs are
 		// synthetic and each entity type belongs to exactly one of them, so this filter either lets everything
 		// through or excludes everything.
@@ -554,9 +560,10 @@ class AmpacheController extends ApiController {
 				$children = [];
 			} else {
 				$businessLayer = $this->getBusinessLayer($childType);
-				[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
+				$o = $this->resolveListOptions($businessLayer, null, false, $add, $update, $sort, $cond);
 				$children = $businessLayer->findAllIdsAndNames(
-					$this->userId(), $this->l10n, $parentId, $limit, $offset, $addMin, $addMax, $updateMin, $updateMax, true);
+					$this->userId(), $this->l10n, $parentId, $limit, $offset, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], true,
+					$o['filter'], $o['exact'] ? MatchMode::Exact : MatchMode::Substring, $o['sortBy'], $o['invertSort']);
 			}
 		}
 
@@ -670,10 +677,10 @@ class AmpacheController extends ApiController {
 		$userId = $this->userId();
 
 		if ($album_artist) {
-			$matchMode = $exact ? MatchMode::Exact : MatchMode::Substring;
-			[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
+			$o = $this->resolveListOptions($this->artistBusinessLayer, $filter, $exact, $add, $update, $sort, $cond);
+			$matchMode = $o['exact'] ? MatchMode::Exact : MatchMode::Substring;
 			$artists = $this->artistBusinessLayer->findAllHavingAlbums(
-				$userId, SortBy::Name, $limit, $offset, $filter, $matchMode, $addMin, $addMax, $updateMin, $updateMax);
+				$userId, $o['sortBy'], $limit, $offset, $o['filter'], $matchMode, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 		} else {
 			$artists = $this->findEntities($this->artistBusinessLayer, $filter, $exact, $limit, $offset, $add, $update, $sort, $cond);
 		}
@@ -706,28 +713,31 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function artist_albums(int $filter, int $limit, int $offset = 0) : array {
+	protected function artist_albums(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		$userId = $this->userId();
-		$albums = $this->albumBusinessLayer->findAllByArtist($filter, $userId, $limit, $offset);
+		$albums = $this->findRelatedEntities($this->albumBusinessLayer,
+			fn ($lim, $off) => $this->albumBusinessLayer->findAllByArtist($filter, $userId, $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderAlbums($albums);
 	}
 
 	#[AmpacheAPI]
-	protected function artist_songs(int $filter, int $limit, int $offset = 0, bool $top50 = false) : array {
+	protected function artist_songs(int $filter, int $limit, int $offset = 0, bool $top50 = false, ?string $cond = null, ?string $sort = null) : array {
 		$userId = $this->userId();
 		if ($top50) {
 			$tracks = $this->lastfmService->getTopTracks($filter, $userId, 50);
 			$tracks = \array_slice($tracks, $offset, $limit);
 		} else {
-			$tracks = $this->trackBusinessLayer->findAllByArtist($filter, $userId, $limit, $offset);
+			$tracks = $this->findRelatedEntities($this->trackBusinessLayer,
+				fn ($lim, $off) => $this->trackBusinessLayer->findAllByArtist($filter, $userId, $lim, $off), $limit, $offset, $sort, $cond);
 		}
 		return $this->renderSongs($tracks);
 	}
 
 	#[AmpacheAPI]
-	protected function album_songs(int $filter, int $limit, int $offset = 0) : array {
+	protected function album_songs(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		$userId = $this->userId();
-		$tracks = $this->trackBusinessLayer->findAllByAlbum($filter, $userId, null, $limit, $offset);
+		$tracks = $this->findRelatedEntities($this->trackBusinessLayer,
+			fn ($lim, $off) => $this->trackBusinessLayer->findAllByAlbum($filter, $userId, null, $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderSongs($tracks);
 	}
 
@@ -922,9 +932,10 @@ class AmpacheController extends ApiController {
 
 	#[AmpacheAPI]
 	protected function user_playlists(
-			?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0, bool $exact = false, bool $include = false) : array {
+			?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0, bool $exact = false, bool $include = false,
+			?string $cond = null, ?string $sort = null) : array {
 		// alias for playlists without smart lists
-		return $this->playlists($filter, $add, $update, $limit, $offset, $exact, true, $include);
+		return $this->playlists($filter, $add, $update, $limit, $offset, $exact, true, $include, $cond, $sort);
 	}
 
 	#[AmpacheAPI]
@@ -1211,8 +1222,9 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function podcast_episodes(int $filter, int $limit, int $offset = 0) : array {
-		$episodes = $this->podcastEpisodeBusinessLayer->findAllByChannel($filter, $this->userId(), $limit, $offset);
+	protected function podcast_episodes(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
+		$episodes = $this->findRelatedEntities($this->podcastEpisodeBusinessLayer,
+			fn ($lim, $off) => $this->podcastEpisodeBusinessLayer->findAllByChannel($filter, $this->userId(), $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderPodcastEpisodes($episodes);
 	}
 
@@ -1222,9 +1234,6 @@ class AmpacheController extends ApiController {
 		return $this->renderPodcastEpisodes([$episode]);
 	}
 
-	/**
-	 * Edit the details of a podcast channel. Like on the original server, an invalid feed or website URL is ignored.
-	 */
 	/**
 	 * Metadata of an object from an external source. The original server asks its metadata plugins
 	 * (Discogs, MusicBrainz, TheAudioDB), here the only external source is Last.fm. Without a configured
@@ -1267,6 +1276,9 @@ class AmpacheController extends ApiController {
 		return ['object_id' => $filter, 'object_type' => $type, 'plugin' => ['lastfm' => $metadata]];
 	}
 
+	/**
+	 * Edit the details of a podcast channel. Like on the original server, an invalid feed or website URL is ignored.
+	 */
 	#[AmpacheAPI]
 	protected function podcast_edit(int $filter, ?string $feed = null, ?string $title = null, ?string $website = null,
 			?string $description = null, ?string $generator = null, ?string $copyright = null) : array {
@@ -1394,23 +1406,26 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function tag_artists(int $filter, int $limit, int $offset = 0) : array {
+	protected function tag_artists(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
-		$artists = $this->artistBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
+		$artists = $this->findRelatedEntities($this->artistBusinessLayer,
+			fn ($lim, $off) => $this->artistBusinessLayer->findAllByGenre($filter, $this->userId(), $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderArtists($artists);
 	}
 
 	#[AmpacheAPI]
-	protected function tag_albums(int $filter, int $limit, int $offset = 0) : array {
+	protected function tag_albums(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
-		$albums = $this->albumBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
+		$albums = $this->findRelatedEntities($this->albumBusinessLayer,
+			fn ($lim, $off) => $this->albumBusinessLayer->findAllByGenre($filter, $this->userId(), $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderAlbums($albums);
 	}
 
 	#[AmpacheAPI]
-	protected function tag_songs(int $filter, int $limit, int $offset = 0) : array {
+	protected function tag_songs(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		$this->genreBusinessLayer->find($filter, $this->userId()); // throws if the genre doesn't exist
-		$tracks = $this->trackBusinessLayer->findAllByGenre($filter, $this->userId(), $limit, $offset);
+		$tracks = $this->findRelatedEntities($this->trackBusinessLayer,
+			fn ($lim, $off) => $this->trackBusinessLayer->findAllByGenre($filter, $this->userId(), $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderSongs($tracks);
 	}
 
@@ -1427,29 +1442,29 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function genre_artists(?int $filter, int $limit, int $offset = 0) : array {
+	protected function genre_artists(?int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		if ($filter === null) {
-			return $this->artists(null, null, null, $limit, $offset);
+			return $this->artists(null, null, null, $limit, $offset, false, cond: $cond, sort: $sort);
 		} else {
-			return $this->tag_artists($filter, $limit, $offset);
+			return $this->tag_artists($filter, $limit, $offset, $cond, $sort);
 		}
 	}
 
 	#[AmpacheAPI]
-	protected function genre_albums(?int $filter, int $limit, int $offset = 0) : array {
+	protected function genre_albums(?int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		if ($filter === null) {
-			return $this->albums(null, null, null, $limit, $offset);
+			return $this->albums(null, null, null, $limit, $offset, false, cond: $cond, sort: $sort);
 		} else {
-			return $this->tag_albums($filter, $limit, $offset);
+			return $this->tag_albums($filter, $limit, $offset, $cond, $sort);
 		}
 	}
 
 	#[AmpacheAPI]
-	protected function genre_songs(?int $filter, int $limit, int $offset = 0) : array {
+	protected function genre_songs(?int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
 		if ($filter === null) {
-			return $this->songs(null, null, null, $limit, $offset);
+			return $this->songs(null, null, null, $limit, $offset, false, cond: $cond, sort: $sort);
 		} else {
-			return $this->tag_songs($filter, $limit, $offset);
+			return $this->tag_songs($filter, $limit, $offset, $cond, $sort);
 		}
 	}
 
@@ -1468,8 +1483,9 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function label_artists(int $filter, int $limit, int $offset = 0) : array {
-		$artists = $this->artistBusinessLayer->findAllByRecordLabel($filter, $this->userId(), $limit, $offset);
+	protected function label_artists(int $filter, int $limit, int $offset = 0, ?string $cond = null, ?string $sort = null) : array {
+		$artists = $this->findRelatedEntities($this->artistBusinessLayer,
+			fn ($lim, $off) => $this->artistBusinessLayer->findAllByRecordLabel($filter, $this->userId(), $lim, $off), $limit, $offset, $sort, $cond);
 		return $this->renderArtists($artists);
 	}
 
@@ -2196,6 +2212,16 @@ class AmpacheController extends ApiController {
 	}
 
 	/**
+	 * Does the argument `sort` name a criterion which can be applied to the entities of the given business layer?
+	 * @param BusinessLayer<*> $businessLayer
+	 */
+	private function isSortRequested(BusinessLayer $businessLayer, ?string $sort) : bool {
+		$parts = Util::explode(',', $sort);
+		$criterion = self::SORT_KEYS[\strtolower(\trim($parts[0] ?? ''))] ?? null;
+		return $criterion !== null && \in_array($criterion[0], $this->supportedSortCriteria($businessLayer));
+	}
+
+	/**
 	 * Parse the argument `cond` of the list actions. It consists of ';' separated pairs of 'key,value'. Only the keys
 	 * which have an equivalent in our data model are supported, the others are ignored.
 	 * @return array<string, string>
@@ -2225,21 +2251,16 @@ class AmpacheController extends ApiController {
 	}
 
 	/**
-	 * @phpstan-template EntityType of Entity
-	 * @phpstan-param BusinessLayer<covariant EntityType> $businessLayer
-	 * @phpstan-return EntityType[]
+	 * Combine the dedicated arguments of the list actions with the arguments `sort` and `cond`. The conditions of the
+	 * argument `cond` are used only when the same thing is not given with a dedicated argument.
+	 * @param BusinessLayer<*> $businessLayer
+	 * @return array{filter: ?string, exact: bool, addMin: ?string, addMax: ?string, updateMin: ?string, updateMax: ?string, sortBy: int, invertSort: bool}
 	 */
-	private function findEntities(
-			BusinessLayer $businessLayer, ?string $filter, bool $exact,
-			?int $limit = null, ?int $offset = null, ?string $add = null, ?string $update = null,
-			?string $sort = null, ?string $cond = null,
-	) : array {
-		$userId = $this->userId();
-
+	private function resolveListOptions(
+			BusinessLayer $businessLayer, ?string $filter, bool $exact, ?string $add, ?string $update, ?string $sort, ?string $cond) : array {
 		[$addMin, $addMax, $updateMin, $updateMax] = self::parseTimeParameters($add, $update);
 		[$sortBy, $invertSort] = $this->parseSort($businessLayer, $sort);
 
-		// the conditions of the argument `cond` are used only when the same thing is not given with a dedicated argument
 		$conditions = self::parseCond($cond);
 		if (empty($filter)) {
 			if (isset($conditions['exact_match']) || isset($conditions['equal'])) {
@@ -2249,17 +2270,144 @@ class AmpacheController extends ApiController {
 				$filter = $conditions['like'] ?? $conditions['alpha_match'];
 			}
 		}
-		$addMin ??= self::timeConditionToDateString($conditions['add_gt'] ?? null);
-		$addMax ??= self::timeConditionToDateString($conditions['add_lt'] ?? null);
-		$updateMin ??= self::timeConditionToDateString($conditions['update_gt'] ?? null);
-		$updateMax ??= self::timeConditionToDateString($conditions['update_lt'] ?? null);
+		return [
+			'filter'     => $filter,
+			'exact'      => $exact,
+			'addMin'     => $addMin ?? self::timeConditionToDateString($conditions['add_gt'] ?? null),
+			'addMax'     => $addMax ?? self::timeConditionToDateString($conditions['add_lt'] ?? null),
+			'updateMin'  => $updateMin ?? self::timeConditionToDateString($conditions['update_gt'] ?? null),
+			'updateMax'  => $updateMax ?? self::timeConditionToDateString($conditions['update_lt'] ?? null),
+			'sortBy'     => $sortBy,
+			'invertSort' => $invertSort,
+		];
+	}
 
-		if ($filter) {
-			$matchMode = $exact ? MatchMode::Exact : MatchMode::Substring;
-			return $businessLayer->findAllByName($filter, $userId, $matchMode, $limit, $offset, $addMin, $addMax, $updateMin, $updateMax, $sortBy, $invertSort);
+	/**
+	 * @phpstan-template EntityType of Entity
+	 * @phpstan-param BusinessLayer<covariant EntityType> $businessLayer
+	 * @phpstan-return EntityType[]
+	 */
+	private function findEntities(
+			BusinessLayer $businessLayer, ?string $filter, bool $exact,
+			?int $limit = null, ?int $offset = null, ?string $add = null, ?string $update = null,
+			?string $sort = null, ?string $cond = null,
+	) : array {
+		$o = $this->resolveListOptions($businessLayer, $filter, $exact, $add, $update, $sort, $cond);
+
+		if ($o['filter']) {
+			$matchMode = $o['exact'] ? MatchMode::Exact : MatchMode::Substring;
+			return $businessLayer->findAllByName($o['filter'], $this->userId(), $matchMode, $limit, $offset,
+					$o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['sortBy'], $o['invertSort']);
 		} else {
-			return $businessLayer->findAll($userId, $sortBy, $limit, $offset, $addMin, $addMax, $updateMin, $updateMax, $invertSort);
+			return $businessLayer->findAll($this->userId(), $o['sortBy'], $limit, $offset,
+					$o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $o['invertSort']);
 		}
+	}
+
+	/**
+	 * Get the entities related to another entity (the songs of an album, the albums of an artist, ...). The queries of these
+	 * actions have a fixed order, so when the arguments `sort` or `cond` have an effect, the whole set is fetched and then
+	 * ordered, filtered and paged here. The set of such relations is small, compared to a whole library.
+	 *
+	 * @phpstan-template EntityType of Entity
+	 * @phpstan-param BusinessLayer<covariant EntityType> $businessLayer
+	 * @param callable(?int, ?int) : EntityType[] $fetch Gets the entities of the given page, or all of them with null arguments
+	 * @phpstan-return EntityType[]
+	 */
+	private function findRelatedEntities(BusinessLayer $businessLayer, callable $fetch, int $limit, int $offset, ?string $sort, ?string $cond) : array {
+		[$sortBy, $invertSort] = $this->parseSort($businessLayer, $sort);
+		$conditions = self::parseCond($cond);
+		// the order of these relations is not by name, so also an ascending sort by name has an effect
+		$sortingHasEffect = $this->isSortRequested($businessLayer, $sort);
+		if (empty($conditions) && !$sortingHasEffect) {
+			return $fetch($limit, $offset);
+		}
+
+		$entities = $fetch(null, null);
+		$entities = \array_values(\array_filter($entities, fn ($e) => self::matchesConditions($e, $conditions)));
+		if ($sortingHasEffect) {
+			\usort($entities, fn ($a, $b) => self::compareEntities($a, $b, $sortBy, $invertSort));
+		}
+		return \array_slice($entities, $offset, $limit);
+	}
+
+	/**
+	 * Read a public property of an entity if it has one. The entity getters are magic methods which can't be probed
+	 * with `method_exists`.
+	 * @param mixed $default
+	 * @return mixed
+	 */
+	private static function entityProperty(Entity $entity, string $property, $default = null) {
+		return \property_exists($entity, $property) ? $entity->$property : $default;
+	}
+
+	private static function entityName(Entity $entity) : string {
+		return \mb_strtolower((string)(self::entityProperty($entity, 'title') ?? self::entityProperty($entity, 'name')));
+	}
+
+	/**
+	 * @param array<string, string> $conditions
+	 */
+	private static function matchesConditions(Entity $entity, array $conditions) : bool {
+		$name = self::entityName($entity);
+		foreach ($conditions as $key => $value) {
+			$value = \mb_strtolower($value);
+			switch ($key) {
+				case 'like':
+				case 'alpha_match':
+					$matches = ($value === '' || \mb_strpos($name, $value) !== false);
+					break;
+				case 'exact_match':
+				case 'equal':
+					$matches = ($name === $value);
+					break;
+				default:
+					$time = self::timeConditionToDateString($value) ?? '';
+					$created = (string)$entity->created;
+					$updated = (string)$entity->updated;
+					$matches = match ($key) {
+						'add_gt' => $created > $time,
+						'add_lt' => $created < $time,
+						'update_gt' => $updated > $time,
+						'update_lt' => $updated < $time,
+						default => true,
+					};
+			}
+			if (!$matches) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static function compareEntities(Entity $a, Entity $b, int $sortBy, bool $invertSort) : int {
+		$naturalDirectionDescending = ($sortBy !== SortBy::Name && $sortBy !== SortBy::Parent);
+		switch ($sortBy) {
+			case SortBy::Newest:
+				$result = $a->getId() <=> $b->getId();
+				break;
+			case SortBy::Parent:
+				$result = self::parentName($a) <=> self::parentName($b) ?: (self::entityName($a) <=> self::entityName($b));
+				break;
+			case SortBy::Rating:
+				$result = self::entityProperty($a, 'rating', 0) <=> self::entityProperty($b, 'rating', 0);
+				break;
+			case SortBy::PlayCount:
+				$result = self::entityProperty($a, 'playCount', 0) <=> self::entityProperty($b, 'playCount', 0);
+				break;
+			case SortBy::LastPlayed:
+				$result = (string)self::entityProperty($a, 'lastPlayed', '') <=> (string)self::entityProperty($b, 'lastPlayed', '');
+				break;
+			default:
+				$result = self::entityName($a) <=> self::entityName($b);
+		}
+		// the comparisons above are ascending, while the natural direction of the other criteria than the names is descending
+		$flip = ($naturalDirectionDescending xor $invertSort);
+		return $flip ? -$result : $result;
+	}
+
+	private static function parentName(Entity $entity) : string {
+		return \mb_strtolower((string)(self::entityProperty($entity, 'albumArtistName') ?? self::entityProperty($entity, 'artistName')));
 	}
 
 	/**
