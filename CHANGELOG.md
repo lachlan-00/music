@@ -8,6 +8,7 @@
 - Scrobbling to ListenBrainz
   [#69](https://github.com/nc-music/music/issues/69)
 - Ampache API: the arguments `sort` and `cond` on the actions `songs`, `albums`, `artists`, `playlists`, `podcasts`, `genres`, `live_streams`, `labels` and `index`. The supported sort criteria are `name`, `id`, `addition_time`, `artist`, `rating`, `total_count` and `last_played` (depending on the entity type) and the supported conditions are `like`, `alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt` and `update_lt`.
+- Ampache API: the actions `search_group`, `podcast_edit`, `podcast_episode_delete` and `get_external_metadata` (the last one answers with the Last.fm data of a song, album or artist when Last.fm is configured).
 
 ### Changed
 - An image file named after an artist no longer doubles as the cover of the album in the same folder, unless the folder has no other image. A rescan is needed for this to take effect on an existing library.

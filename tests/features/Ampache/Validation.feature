@@ -84,3 +84,31 @@ Feature: Ampache API - Request validation
       | genre_songs   |
       | genre_albums  |
       | genre_artists |
+
+
+  Scenario Outline: Editing or deleting a podcast which does not exist is not found
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "filter" with value "99999"
+    And I request the "<action>" resource expecting an error
+    Then the error code should be "4704" of type "system"
+
+    Examples:
+      | action                 |
+      | podcast_edit           |
+      | podcast_episode_delete |
+
+
+  Scenario: The external metadata of an unknown object type is a bad request
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "type" with value "bogus"
+    And I specify the parameter "filter" with value "1"
+    And I request the "get_external_metadata" resource expecting an error
+    Then the error code should be "4710" of type "type"
+
+
+  Scenario: The external metadata of an unknown object is not found
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "type" with value "artist"
+    And I specify the parameter "filter" with value "99999"
+    And I request the "get_external_metadata" resource expecting an error
+    Then the error code should be "4704" of type "system"

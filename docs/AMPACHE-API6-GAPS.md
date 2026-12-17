@@ -35,13 +35,13 @@ machine-checked list of the deviations of the objects that the scenarios cover.
 |                                              | Count |
 | -------------------------------------------- | ----- |
 | API6 canonical actions (derived)             | 132   |
-| Of those implemented here                    | 81    |
-| Of those missing                             | 51    |
-| Actions we serve in total                    | 88    |
+| Of those implemented here                    | 85    |
+| Of those missing                             | 47    |
+| Actions we serve in total                    | 92    |
 | Served here but not part of API6             | 7     |
 | REST aliases defined by API6 (`REST_ACTION`) | 37    |
 
-81 implemented plus 51 missing make the 132 canonical actions; the 88 actions we serve are those 81 and the 7 which
+85 implemented plus 47 missing make the 132 canonical actions; the 92 actions we serve are those 85 and the 7 which
 API6 does not have. We report `API6_VERSION = '6.8.0'`; the target is `6.9.3`. The 37 REST aliases (for example
 `playlists_create` for `playlist_create`) are listed in the same method map as the canonical actions, so a real
 Ampache server accepts them as `?action=` values. None is accepted here.
@@ -64,9 +64,19 @@ These were the actions a real client was degraded without. All are implemented: 
   URLs.
 - `song_tags` mirrors Ampache's full key set. Keys with no equivalent in our data are always `null`.
 
-### Tier 2 - implementable, no strong client pressure
+### Tier 2 - done
 
-- `get_external_metadata` (we have `LastfmService`), `search_group`, `podcast_edit`, `podcast_episode_delete`.
+These are implemented: `get_external_metadata`, `search_group`, `podcast_edit`, `podcast_episode_delete`. Notes that
+still matter:
+
+- `search_group` runs the same rules over each entity type of the group and leaves out the types which do not support
+  the rules, and the labels and users, which we cannot search. The XML output has the full entity elements of the
+  other list actions, where the original server writes a short form (`name`, `prefix`, `basename`).
+- `podcast_edit` and `podcast_episode_delete` act on the podcasts of the calling user, so the manager role checks of
+  the original server do not apply. A deleted episode comes back when the channel is refreshed and its feed still
+  lists it.
+- `get_external_metadata` asks Last.fm, under the plugin name `lastfm`, while the original server asks the Discogs,
+  MusicBrainz and TheAudioDB plugins. It answers an empty result when Last.fm is not configured or knows nothing.
 
 ### Tier 3 - not implemented, decided against
 
@@ -80,8 +90,8 @@ supported".
 - Social features: `followers`, `following`, `toggle_follow`, `friends_timeline`, `timeline`, `last_shouts`
 - User and system administration: `users`, `user_create`, `user_edit`, `user_delete`, `user_update`, `register`,
   `lost_password`, `preference_create`, `preference_edit`, `preference_delete`, `system_update`
-- Smart playlists (we have one fixed smart list, "All tracks"): `smartlists`, `smartlist`, `smartlist_songs`,
-  `smartlist_delete`
+- Smart playlists (to be added when Nextcloud supports them; we have one fixed smart list, "All tracks"):
+  `smartlists`, `smartlist`, `smartlist_songs`, `smartlist_delete`
 - Deletion history (we keep no records of deleted items): `deleted_songs`, `deleted_podcast_episodes`
 - Library maintenance (done with the Nextcloud tools: occ and the admin settings): `catalog_action`, `catalog_file`,
   `catalog_folder`, `update_art`, `update_from_tags`, `update_artist_info`

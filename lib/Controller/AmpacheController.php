@@ -1215,6 +1215,93 @@ class AmpacheController extends ApiController {
 		return $this->renderPodcastEpisodes([$episode]);
 	}
 
+	/**
+	 * Edit the details of a podcast channel. Like on the original server, an invalid feed or website URL is ignored.
+	 */
+	/**
+	 * Metadata of an object from an external source. The original server asks its metadata plugins
+	 * (Discogs, MusicBrainz, TheAudioDB), here the only external source is Last.fm. Without a configured
+	 * Last.fm API key, or when it knows nothing about the object, the result is empty.
+	 */
+	#[AmpacheAPI]
+	protected function get_external_metadata(string $type, int $filter) : array {
+		$type = \mb_strtolower($type);
+		if (!\in_array($type, ['song', 'album', 'artist', 'label'])) {
+			throw new AmpacheException("Bad Request: $type", 400, null, 'type');
+		}
+		if ($type === 'label') {
+			// labels are not known to Last.fm, but an unknown one is still an error
+			$this->recordLabelBusinessLayer->find($filter, $this->userId());
+			return [$type => []];
+		}
+
+		$userId = $this->userId();
+		$info = match ($type) {
+			'song' => $this->lastfmService->getTrackInfo($filter, $userId),
+			'album' => $this->lastfmService->getAlbumInfo($filter, $userId),
+			default => $this->lastfmService->getArtistInfo($filter, $userId),
+		};
+		$info = $info[($type === 'song') ? 'track' : $type] ?? null;
+
+		$metadata = [];
+		if (\is_array($info)) {
+			$summary = $info['bio']['summary'] ?? $info['wiki']['summary'] ?? null;
+			$tags = \array_column($info['tags']['tag'] ?? $info['toptags']['tag'] ?? [], 'name');
+			foreach (['summary' => $summary, 'mbid' => $info['mbid'] ?? null, 'url' => $info['url'] ?? null, 'tags' => $tags] as $key => $value) {
+				if (!empty($value)) {
+					$metadata[$key] = $value;
+				}
+			}
+		}
+		if (empty($metadata)) {
+			return [$type => []];
+		}
+
+		return ['object_id' => $filter, 'object_type' => $type, 'plugin' => ['lastfm' => $metadata]];
+	}
+
+	#[AmpacheAPI]
+	protected function podcast_edit(int $filter, ?string $feed = null, ?string $title = null, ?string $website = null,
+			?string $description = null, ?string $generator = null, ?string $copyright = null) : array {
+		$userId = $this->userId();
+		$channel = $this->podcastChannelBusinessLayer->find($filter, $userId);
+
+		$feed = ($feed !== null) ? \filter_var($feed, FILTER_VALIDATE_URL) : false;
+		if ($feed !== false && $feed !== $channel->getRssUrl()) {
+			$channel->setRssUrl($feed);
+			$channel->setRssHash(\hash('md5', $feed));
+		}
+		$website = ($website !== null) ? \filter_var($website, FILTER_VALIDATE_URL) : false;
+		if ($website !== false) {
+			$channel->setLinkUrl($website);
+		}
+		if ($title !== null) {
+			$channel->setTitle(StringUtil::truncate($title, 256));
+		}
+		if ($description !== null) {
+			$channel->setDescription($description);
+		}
+		if ($generator !== null) {
+			$channel->setGenerator(StringUtil::truncate($generator, 256));
+		}
+		if ($copyright !== null) {
+			$channel->setCopyright(StringUtil::truncate($copyright, 256));
+		}
+
+		try {
+			$this->podcastChannelBusinessLayer->saveChannelDetails($channel);
+		} catch (\Exception $e) {
+			throw new AmpacheException('Nothing was changed, the feed may already be subscribed', 400);
+		}
+		return ['success' => "podcast $filter updated"];
+	}
+
+	#[AmpacheAPI]
+	protected function podcast_episode_delete(int $filter) : array {
+		$this->podcastEpisodeBusinessLayer->delete($filter, $this->userId());
+		return ['success' => "podcast_episode $filter deleted"];
+	}
+
 	#[AmpacheAPI]
 	protected function update_podcast(int $id) : array {
 		$result = $this->podcastService->updateChannel($id, $this->userId());
@@ -1448,6 +1535,13 @@ class AmpacheController extends ApiController {
 		// get all the rule parameters as passed on the HTTP call and apply some conversions
 		$rules = $this->advSearchService->getAndConvertRules($this->request->getParams());
 
+		return $this->searchEntities($type, $rules, $limit, $offset, $operator, $random);
+	}
+
+	/**
+	 * @param array<array{rule: string, operator: string, input: string}> $rules
+	 */
+	private function searchEntities(string $type, array $rules, int $limit, int $offset, string $operator, bool $random) : array {
 		// types 'album_artist' and 'song_artist' are just 'artist' searches with some extra conditions
 		if ($type == 'album_artist') {
 			$rules[] = ['rule' => 'album_count', 'operator' => '>', 'input' => '0'];
@@ -1466,6 +1560,48 @@ class AmpacheController extends ApiController {
 		}
 
 		return $this->renderEntities($entities, $type);
+	}
+
+	/**
+	 * Run the same search over each of the entity types of a group and return the results by type.
+	 * The entity types which can't be searched here (labels, users) and the ones not supporting the given rules are left out.
+	 */
+	#[AmpacheAPI]
+	protected function search_group(int $limit, int $offset = 0, ?string $filter = null, string $type = 'all', string $operator = 'and', bool $random = false) : array {
+		foreach (['rule_1', 'rule_1_operator', 'rule_1_input'] as $param) {
+			if ($this->request->getParam($param) === null) {
+				throw new AmpacheException("Bad Request: $param", 400, null, 'system');
+			}
+		}
+
+		$group = \mb_strtolower($filter ?? $type);
+		$types = [
+			'all' => ['album_artist', 'album', 'artist', 'genre', 'playlist', 'podcast_episode', 'podcast', 'song_artist', 'song'],
+			'music' => ['album', 'artist', 'song'],
+			'song_artist' => ['album', 'song_artist', 'song'],
+			'album_artist' => ['album_artist', 'album', 'song'],
+			'podcast' => ['podcast', 'podcast_episode'],
+		][$group] ?? null;
+		if ($types === null) {
+			throw new AmpacheException("Bad Request: $group", 400, null, 'type');
+		}
+
+		$rules = $this->advSearchService->getAndConvertRules($this->request->getParams());
+		$results = [];
+		$firstError = null;
+		foreach ($types as $entityType) {
+			try {
+				$rendered = $this->searchEntities($entityType, $rules, $limit, $offset, $operator, $random);
+				$results[$entityType] = \current($rendered);
+			} catch (AmpacheException $e) {
+				$firstError ??= $e;
+			}
+		}
+		if (empty($results) && $firstError !== null) {
+			throw $firstError;
+		}
+
+		return ['search' => $results];
 	}
 
 	#[AmpacheAPI]

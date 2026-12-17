@@ -63,6 +63,13 @@ class PodcastChannelBusinessLayer extends BusinessLayer {
 	}
 
 	/**
+	 * Store the details of a channel as such, without reading the RSS feed
+	 */
+	public function saveChannelDetails(PodcastChannel $channel) : void {
+		$this->mapper->update($channel);
+	}
+
+	/**
 	 * @param PodcastChannel $channel Input/output parameter for the channel
 	 * @param string $rssContent Raw content of the RSS feed
 	 * @param \SimpleXMLElement $xmlNode <channel> node parsed from the RSS feed
