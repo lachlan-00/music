@@ -592,8 +592,15 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function stats(string $type, ?string $filter, int $limit, int $offset = 0) : array {
+	protected function stats(string $type, ?string $filter, int $limit, int $offset = 0, ?string $username = null, ?string $user_id = null) : array {
 		$userId = $this->userId();
+
+		// The statistics of another user can't be shown, as every part of this app keeps the libraries of the users invisible to each other
+		foreach ([$username, $user_id] as $requestedUser) {
+			if (!empty($requestedUser) && \mb_strtolower($requestedUser) !== \mb_strtolower($userId)) {
+				throw new AmpacheException('Getting the statistics of other users is forbidden', 403);
+			}
+		}
 
 		// Support for API v3.x: Originally, there was no 'filter' argument and the 'type'
 		// argument had that role. The action only supported albums in this old format.

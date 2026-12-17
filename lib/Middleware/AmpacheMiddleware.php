@@ -27,6 +27,7 @@ use OCP\AppFramework\Controller;
 use OCP\AppFramework\Middleware;
 use OCP\IConfig;
 use OCP\IRequest;
+use OCP\IUserManager;
 
 /**
  * Handles the session management on Ampache login/logout.
@@ -43,6 +44,7 @@ class AmpacheMiddleware extends Middleware {
 		private IRequest $request,
 		private AmpacheSessionMapper $ampacheSessionMapper,
 		private AmpacheUserMapper $ampacheUserMapper,
+		private IUserManager $userManager,
 		private Logger $logger,
 		private ?string $userId, // non-null when within a valid Nextcloud user session
 	) {
@@ -100,8 +102,20 @@ class AmpacheMiddleware extends Middleware {
 		// year 2038 (or already in 2037 if the admin has configured close to the maximum expiry time).
 
 		$credentials = $this->checkHandshakeAuthentication($user, $timestamp, $auth);
+		$this->checkAccountIsEnabled($credentials['user']);
 		$session = $this->startNewSession($credentials['user'], $expiryDate, $version, $credentials['apiKeyId']);
 		$controller->setSession($session);
+	}
+
+	/**
+	 * Like on the original Ampache server, a disabled account can't use the API
+	 * @throws AmpacheException
+	 */
+	private function checkAccountIsEnabled(string $userId) : void {
+		$user = $this->userManager->get($userId);
+		if ($user !== null && !$user->isEnabled()) {
+			throw new AmpacheException('Invalid Login - account is disabled', 401);
+		}
 	}
 
 	private function checkHandshakeTimestamp(int $timestamp, int $currentTime) : void {
@@ -197,10 +211,26 @@ class AmpacheMiddleware extends Middleware {
 		}
 
 		$session = $this->getExistingSession($token);
+		$this->checkAccountIsEnabled($session->getUserId());
+		if ($action === 'ping') {
+			$this->switchSessionApiVersion($session, $this->request->getParam('version'));
+		}
 		$controller->setSession($session);
 
 		if ($action === 'goodbye') {
 			$this->ampacheSessionMapper->delete($session);
+		}
+	}
+
+	/**
+	 * Like on the original Ampache server, the argument `version` of a ping within a valid session switches
+	 * the session to that API version. Values which are not an API version are ignored.
+	 * @param mixed $version
+	 */
+	private function switchSessionApiVersion(AmpacheSession $session, $version) : void {
+		if (\is_scalar($version) && \preg_match('/^[3-8]/', (string)$version)) {
+			$session->setApiVersion(StringUtil::truncate((string)$version, 16));
+			$this->ampacheSessionMapper->update($session);
 		}
 	}
 

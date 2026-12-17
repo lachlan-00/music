@@ -62,3 +62,12 @@ Feature: Ampache API - Request validation
     And I specify the parameter "format" with value "index"
     And I request the "playlist_generate" resource
     Then the response should not be an error
+
+
+  Scenario: The statistics of another user are refused
+    Given I am logged in with API version "6.8.0"
+    When I specify the parameter "type" with value "song"
+    And I specify the parameter "filter" with value "random"
+    And I specify the parameter "username" with value "someone_else"
+    And I request the "stats" resource expecting an error
+    Then the error code should be "4703" of type "system"

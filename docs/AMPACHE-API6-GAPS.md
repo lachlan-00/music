@@ -182,7 +182,7 @@ confirmed in the method class are listed.
 | `cond`, `sort`                        | browse lists (see below)           | partly done: a subset on 9 actions |
 | `show_dupes`                          | `playlists`                        | unsupported                        |
 | `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it            |
-| `username`, `user_id`                 | `stats`                            | accepted, answers for the caller   |
+| `username`, `user_id`                 | `stats`                            | only the caller; others get `4703` |
 | `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | ignored, tracks match by name      |
 | `user`                                | `record_play`                      | unsupported                        |
 | `length`                              | `stream`                           | ignored                            |
@@ -217,6 +217,9 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 - `playlist_generate` with an album or artist that does not exist, or any other empty result, no longer fails with an
   HTTP 500.
 - Errors about a faulty parameter report that parameter as the `errorType`, like on the original server.
+- A disabled Nextcloud account is refused at the handshake and on every call of an older session (`4701`).
+- `ping` with a `version` switches the session to that API version, a value which is not a version is ignored.
+- `stats` with the `username` or `user_id` of another user is refused (`4703`), like `user`.
 
 ### Verified to agree (measured)
 
@@ -232,19 +235,18 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 | `bookmark_create` returns the bookmark                                  | the created bookmark                                 |
 | `bookmark_edit` without `client`                                        | keeps the stored client                              |
 | `ping` without `version`                                                | leaves the session version alone                     |
+| Missing required parameter on API5 and API6                             | `errorType` `system` (only API8 names the parameter) |
 | `stats` filters `flagged`, `highest`, `frequent`, `recent`, `forgotten` | all answer                                           |
 
-Our `ping` ignores a `version` argument altogether, while the original server switches the session to that version.
-`flag` has no `date` argument, so a future date cannot pin a favourite to the top of newest lists.
+`flag` has no `date` argument, so a future date cannot pin a favourite to the top of newest lists. The `other_user`
+rule of the song search (operators 7 to 9) compares the ratings of other users, which this app does not expose, so it
+is not applicable.
 
 ### Not yet verified
 
 Each of these needs a test against the live server before a verdict is recorded.
 
-- `stats` `filter=flagged` for another user than the caller and the real `total_count` of the stats filters.
-- `advanced_search` `other_user` operators 7 to 9 (rated 4, 3 or 2 stars or more) and the `artist` filter of the
-  playlists `cond`.
-- `handshake` of a disabled account is refused.
+- The real `total_count` of the stats filters, and the `artist` filter of the playlists `cond`.
 - `genre_songs`, `song_tags` and `url_to_song` treat disabled songs like unknown ids (we have no disabled songs, so
   probably not applicable).
 - `get_lyrics`: one failing plugin must not fail the request (we have no plugins).
