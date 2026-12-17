@@ -2,13 +2,13 @@
 
 Where the Music app's Subsonic implementation (`SubsonicController`) stands against the OpenSubsonic API 1.16.1
 specification, and which of the gaps are worth closing. It was measured on 2026-12-17 against the Docker test server
-(`tests/start-test-server-docker.sh`), and is written in the style of the Ampache API6 gap analysis.
+(`tests/start-test-server-docker.sh`), and follows the layout of the other API gap analysis.
 
 ## Reference and method
 
-The reference is `docs/openapi-opensubsonic.json` of the Ampache `develop` tree (OpenSubsonic API 1.16.1, 87 paths,
-sha256 `1eec3a88c956963c...`), together with `docs/subsonic-rest-api-1.16.1.xsd.xml` for the pure Subsonic XML and
-`docs/API-subsonic.md`. The tree is consulted read-only. Every claim below was measured, not read off the code:
+The reference is the OpenSubsonic API 1.16.1 specification, `openapi-opensubsonic.json` (87 paths,
+sha256 `1eec3a88c956963c...`), together with `subsonic-rest-api-1.16.1.xsd.xml` for the pure Subsonic XML and
+`API-subsonic.md`. The files were consulted read-only. Every claim below was measured, not read off the code:
 
 - The action list is the set of paths of the specification against our `#[SubsonicAPI]` methods.
 - The parameters of each action are the query parameters of the specification against the signature of our method.
@@ -46,11 +46,11 @@ Every missing action answers the error `0` ("Requested action ... is not support
 
 The ones worth doing are `reportPlayback` (it also fills the `positionMs`, `playbackRate` and `state` properties of
 `getNowPlaying`, which the specification ties to the extension `playbackReport`), `deletePodcastEpisode` and
-`downloadPodcastEpisode` (the podcast support exists, and the Ampache API gained `podcast_episode_delete`), and the
+`downloadPodcastEpisode` (the podcast support exists), and the
 transcoding pair, because the app already has `AudioTranscodeService`. `search` is deprecated in the specification in
-favour of `search2` and `search3`. The sharing and administration actions follow the decision taken for the Ampache
-API: Nextcloud handles them. Our extension list names `apiKeyAuthentication`, `formPost`, `getPodcastEpisode`,
-`songLyrics`, `indexBasedQueue`, `topSongsByArtistId` and `songListsNCM`; none of the others can be claimed.
+favour of `search2` and `search3`. The sharing and administration actions are left to Nextcloud, which handles
+them itself. Our extension list names `apiKeyAuthentication`, `formPost`, `getPodcastEpisode`, `songLyrics`,
+`indexBasedQueue`, `topSongsByArtistId` and `songListsNCM`; none of the others can be claimed.
 
 ## Parameters
 
@@ -152,7 +152,7 @@ empty lists.
 
 ## To do
 
-The Ampache API has priority, so none of this is scheduled. The schema violations come first, as they are small:
+Schema violations come first, as they are small:
 
 |     | Violation to fix                            | Where                                                                              | Fix                                                                                   |
 | --- | ------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
