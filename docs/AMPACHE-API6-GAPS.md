@@ -183,6 +183,10 @@ session `auth`, so they expire; Ampache's long-lived stream token has no equival
 | `handshake` `version=abc` or `2` | serves API 4.4.0                            | "Received Invalid Handshake"                |
 | Unsupported action               | `4705`, HTTP 200                            | n/a                                         |
 
+**Accepted gap:** JSON `total_count` and `md5`, and the XML `md5`, will not be implemented. The reference counts the
+whole result before `limit` and `offset`, while our mappers slice in SQL, so matching it needs a count query for every
+list action. The contract record keeps these properties listed as known gaps.
+
 The handshake row is a deliberate leniency: old clients that send an odd `version` keep working, so it stays as it is.
 A negative `offset` and a request without `action` (both fixed on branch `api6-final`) used to fail here.
 
