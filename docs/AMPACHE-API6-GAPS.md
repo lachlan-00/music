@@ -190,17 +190,17 @@ Derived from the spec (`x-rpc-mappings` plus each mapped path's parameters), cro
 `Method` classes and our `#[AmpacheAPI]` signatures. The spec merges several REST verbs onto one action, so only gaps
 confirmed in the method class are listed.
 
-| Parameter                             | Actions                            | Status here                                       |
-| ------------------------------------- | ---------------------------------- | ------------------------------------------------- |
-| `cond`, `sort`                        | list actions (see below)           | done on 21 actions, not on `stats` and `catalogs` |
-| `show_dupes`                          | `playlists`                        | unsupported                                       |
-| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it                           |
-| `username`, `user_id`                 | `stats`                            | only the caller; others get `4703`                |
-| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | ignored, tracks match by name                     |
-| `user`                                | `record_play`                      | unsupported                                       |
-| `length`                              | `stream`                           | ignored                                           |
-| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private                    |
-| `plugins`                             | `get_lyrics`                       | accepted, no effect                               |
+| Parameter                             | Actions                                     | Status here                                     |
+| ------------------------------------- | ------------------------------------------- | ----------------------------------------------- |
+| `cond`, `sort`                        | list actions (see below)                    | done on 21, not `stats`, `catalogs`             |
+| `show_dupes`                          | `playlists`                                 | not applicable, we have one smart list          |
+| `hide_search`                         | `index`, `get_indexes`, `list`, `playlists` | done                                            |
+| `username`, `user_id`                 | `stats`                                     | only the caller; others get `4703`              |
+| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                                  | `songmbid` settles name matches; others ignored |
+| `user`                                | `record_play`                               | only the caller; others get `4703`              |
+| `length`                              | `stream`                                    | accepted, no effect                             |
+| `type`                                | `playlist_create`, `playlist_edit`          | ignored, playlists are private                  |
+| `plugins`                             | `get_lyrics`                                | accepted, no effect                             |
 
 `cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `user_playlists`, `podcasts`, `podcast_episodes`,
 `genres`, `live_streams`, `labels`, `index`, `get_indexes`, `list`, `browse`, `album_songs`, `artist_albums`,

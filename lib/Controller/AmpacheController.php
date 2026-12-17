@@ -133,6 +133,7 @@ class AmpacheController extends ApiController {
 		'flag'              => ['id' => 'filter'],
 		'rate'              => ['id' => 'filter'],
 		'record_play'       => ['id' => 'filter'],
+		'scrobble'          => ['song_mbid' => 'songmbid'],
 		'stream'            => ['id' => 'filter'],
 		'download'          => ['id' => 'filter'],
 		'get_art'           => ['id' => 'filter'],
@@ -405,7 +406,7 @@ class AmpacheController extends ApiController {
 	#[AmpacheAPI]
 	protected function get_indexes(
 			string $type, ?string $filter, ?string $add, ?string $update, ?bool $include, int $limit, int $offset = 0,
-			?string $cond = null, ?string $sort = null) : array {
+			?string $cond = null, ?string $sort = null, bool $hide_search = false) : array {
 		if ($type === 'album_artist' || $type === 'song_artist') {
 			$o = $this->resolveListOptions($this->artistBusinessLayer, $filter, false, $add, $update, $sort, $cond);
 			$matchMode = $o['exact'] ? MatchMode::Exact : MatchMode::Substring;
@@ -420,6 +421,9 @@ class AmpacheController extends ApiController {
 		} else {
 			$businessLayer = $this->getBusinessLayer($type);
 			$entities = $this->findEntities($businessLayer, $filter, false, $limit, $offset, $add, $update, $sort, $cond);
+			if ($this->includeAllTracksPlaylist($type, $hide_search, $filter, $add, $update, $limit, $offset)) {
+				$entities[] = $this->getAllTracksPlaylist();
+			}
 		}
 
 		// We support the 'include' argument only for podcasts. On the original Ampache server, also other types have support but
@@ -437,7 +441,7 @@ class AmpacheController extends ApiController {
 	protected function index(
 			string $type, ?string $filter, ?string $add, ?string $update,
 			?bool $include, int $limit, int $offset = 0, bool $exact = false,
-			?string $cond = null, ?string $sort = null) : array {
+			?string $cond = null, ?string $sort = null, bool $hide_search = false) : array {
 		$userId = $this->userId();
 
 		if ($type === 'album_artist' || $type === 'song_artist') {
@@ -453,6 +457,9 @@ class AmpacheController extends ApiController {
 		} else {
 			$businessLayer = $this->getBusinessLayer($type);
 			$entities = $this->findEntities($businessLayer, $filter, $exact, $limit, $offset, $add, $update, $sort, $cond);
+			if ($this->includeAllTracksPlaylist($type, $hide_search, $filter, $add, $update, $limit, $offset)) {
+				$entities[] = $this->getAllTracksPlaylist();
+			}
 		}
 
 		if ($include) {
@@ -477,7 +484,7 @@ class AmpacheController extends ApiController {
 	#[AmpacheAPI]
 	protected function list(
 			string $type, ?string $filter, ?string $add, ?string $update, int $limit, int $offset = 0,
-			?string $cond = null, ?string $sort = null) : array {
+			?string $cond = null, ?string $sort = null, bool $hide_search = false) : array {
 		$isAlbumArtist = ($type == 'album_artist');
 		if ($isAlbumArtist) {
 			$type = 'artist';
@@ -488,6 +495,10 @@ class AmpacheController extends ApiController {
 		$entities = $businessLayer->findAllIdsAndNames(
 			$this->userId(), $this->l10n, null, $limit, $offset, $o['addMin'], $o['addMax'], $o['updateMin'], $o['updateMax'], $isAlbumArtist,
 			$o['filter'], $o['exact'] ? MatchMode::Exact : MatchMode::Substring, $o['sortBy'], $o['invertSort']);
+
+		if ($this->includeAllTracksPlaylist($type, $hide_search, $filter, $add, $update, $limit, $offset)) {
+			$entities[] = ['id' => self::ALL_TRACKS_PLAYLIST_ID, 'name' => $this->l10n->t('All tracks')];
+		}
 
 		return [
 			'list' => \array_map(
@@ -1702,7 +1713,11 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function record_play(int $id, ?int $date, ?string $client = null) : array {
+	protected function record_play(int $id, ?int $date, ?string $client = null, ?string $user = null) : array {
+		// recording the plays of another user is an administrative operation on the original server, and not possible here
+		if (!empty($user) && \mb_strtolower($user) !== \mb_strtolower($this->userId())) {
+			throw new AmpacheException('Recording the plays of other users is forbidden', 403);
+		}
 		$timeOfPlay = ($date === null) ? null : new \DateTime('@' . $date);
 		$track = $this->trackBusinessLayer->find($id, $this->userId());
 		// The client may identify itself with the optional argument `client`
@@ -1798,9 +1813,17 @@ class AmpacheController extends ApiController {
 	}
 
 	#[AmpacheAPI]
-	protected function scrobble(string $song, string $artist, string $album, ?int $date, ?string $client = null) : array {
-		// arguments songmbid, artistmbid, and albummbid not supported for now
+	protected function scrobble(string $song, string $artist, string $album, ?int $date, ?string $client = null, ?string $songmbid = null) : array {
+		// the arguments artistmbid and albummbid are not supported, our tracks have no such data
 		$matching = $this->trackBusinessLayer->findAllByNameArtistOrAlbum($song, $artist, $album, $this->userId());
+		// the MusicBrainz id of the song settles the case when several songs match the names
+		if (\count($matching) > 1 && !empty($songmbid)) {
+			$byMbid = \array_values(\array_filter($matching,
+				fn ($track) => \strcasecmp((string)$track->getMbid(), $songmbid) === 0 || \strcasecmp((string)$track->getMbidRelTrack(), $songmbid) === 0));
+			if (\count($byMbid) === 1) {
+				$matching = $byMbid;
+			}
+		}
 		if (\count($matching) === 0) {
 			throw new AmpacheException('Song matching the criteria was not found', 404);
 		} elseif (\count($matching) > 1) {
@@ -2466,6 +2489,16 @@ class AmpacheController extends ApiController {
 			\assert($token !== null);
 			return "$url&token=$token";
 		}
+	}
+
+	/**
+	 * Like on the original server, the playlist listings include the smart lists (here the only one is "All tracks") unless
+	 * the argument `hide_search` is set. The smart list is left out when the listing is narrowed down with any criteria,
+	 * or when its position, which is after all the playlists, is outside of the requested page.
+	 */
+	private function includeAllTracksPlaylist(string $type, bool $hide_search, ?string $filter, ?string $add, ?string $update, int $limit, int $offset) : bool {
+		return $type === 'playlist' && !$hide_search && empty($filter) && empty($add) && empty($update)
+			&& self::indexIsWithinOffsetAndLimit($this->playlistBusinessLayer->count($this->userId()), $offset, $limit);
 	}
 
 	private static function indexIsWithinOffsetAndLimit(int $index, ?int $offset, ?int $limit) : bool {

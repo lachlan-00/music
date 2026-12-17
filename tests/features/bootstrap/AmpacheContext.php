@@ -361,6 +361,18 @@ class AmpacheContext implements Context, SnippetAcceptingContext {
 	}
 
 	/**
+	 * Worded so that it cannot also match the generic step below, which would make the match ambiguous.
+	 *
+	 * @Then the JSON path :path should be an empty list
+	 */
+	public function theJsonPathShouldBeAnEmptyList($path) {
+		$actual = $this->jsonValueAt($path);
+		if ($actual !== []) {
+			throw new Exception("Expected an empty list at '$path' but got " . \var_export($actual, true) . PHP_EOL . \json_encode($this->json));
+		}
+	}
+
+	/**
 	 * Worded so that it cannot also match the generic step above, which would make the match ambiguous.
 	 *
 	 * @Then the JSON path :path should have no value

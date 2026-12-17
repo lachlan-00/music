@@ -112,3 +112,26 @@ Feature: Ampache API - Request validation
     And I specify the parameter "filter" with value "99999"
     And I request the "get_external_metadata" resource expecting an error
     Then the error code should be "4704" of type "system"
+
+
+  Scenario: The playlist listings include the smart list unless hide_search is set
+    Given I am logged in with API version "6.9.3"
+    When I specify the parameter "type" with value "playlist"
+    And I request the "list" resource in JSON format
+    Then the JSON path "list.0.name" should be "All tracks"
+
+
+  Scenario: The smart list is left out of the playlist listing with hide_search
+    Given I am logged in with API version "6.9.3"
+    When I specify the parameter "type" with value "playlist"
+    And I specify the parameter "hide_search" with value "1"
+    And I request the "list" resource in JSON format
+    Then the JSON path "list" should be an empty list
+
+
+  Scenario: Recording the plays of another user is refused
+    Given I am logged in with API version "6.9.3"
+    When I specify the parameter "filter" with value "1"
+    And I specify the parameter "user" with value "someone_else"
+    And I request the "record_play" resource expecting an error
+    Then the error code should be "4703" of type "system"
