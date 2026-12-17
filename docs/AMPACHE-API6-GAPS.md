@@ -64,15 +64,9 @@ These were the actions a real client was degraded without. All are implemented: 
 
 ### Tier 2 - implementable, no strong client pressure
 
-- `deleted_songs`, `deleted_podcast_episodes`: incremental-sync clients use them to prune caches. They need a data
-  model change, because we keep no tombstones.
-- `smartlists`, `smartlist`, `smartlist_songs`, `smartlist_delete`: `user_smartlists` and `playlist_generate` exist
-  and the only smart list is "All tracks", so these would be thin.
-- `catalog_action`, `catalog_file`, `catalog_folder`, `update_art`, `update_from_tags`, `update_artist_info`: rescan
-  shaped. They need a permission model; Ampache gates them on manager roles and we have none.
 - `get_external_metadata` (we have `LastfmService`), `search_group`, `podcast_edit`, `podcast_episode_delete`.
 
-### Tier 3 - no meaningful Nextcloud equivalent
+### Tier 3 - not implemented, decided against
 
 These keep answering `4705`. An empty success response is harder for a client to reason about than an honest "not
 supported".
@@ -84,6 +78,11 @@ supported".
 - Social features: `followers`, `following`, `toggle_follow`, `friends_timeline`, `timeline`, `last_shouts`
 - User and system administration: `users`, `user_create`, `user_edit`, `user_delete`, `user_update`, `register`,
   `lost_password`, `preference_create`, `preference_edit`, `preference_delete`, `system_update`
+- Smart playlists (we have one fixed smart list, "All tracks"): `smartlists`, `smartlist`, `smartlist_songs`,
+  `smartlist_delete`
+- Deletion history (we keep no records of deleted items): `deleted_songs`, `deleted_podcast_episodes`
+- Library maintenance (done with the Nextcloud tools: occ and the admin settings): `catalog_action`, `catalog_file`,
+  `catalog_folder`, `update_art`, `update_from_tags`, `update_artist_info`
 - Destructive file operations: `song_delete`
 - Catalog lifecycle (our catalogs are synthetic): `catalog_add`, `catalog_create`, `catalog_delete`
 
