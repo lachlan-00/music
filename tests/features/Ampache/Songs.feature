@@ -86,3 +86,47 @@ Feature: Ampache API - Songs
       | Aç                             | Pascal Boiseau (Pascalb) | Nuance                         | 3    | 7     | 2006 | Pascal Boiseau (Pascalb) | http://www.jamendo.com |
       | Balrog Boogie                  | Diablo Swing Orchestra   | The Butcher's Ballroom         | 2    | 1     | 2009 |                          | Jamendo                |
       | Forgotten Days                 | Simon Bowman             | Instrumental Film Music Vol. 1 | 2    | 1     | 2013 | Simon Bowman             | http://www.jamendo.com |
+
+
+  Scenario: Sort the songs by name in descending order
+    Given I am logged in with an auth token
+    When I specify the parameter "sort" with value "name,DESC"
+    And I specify the parameter "limit" with value "3"
+    And I request the "songs" resource
+    Then I should get:
+      | title          | artist                   | album                        |
+      | Vagues         | Pascal Boiseau (Pascalb) | Nuance                       |
+      | To The Edge    | Simon Bowman             | Orchestral Film Music Vol. 1 |
+      | Sea of Sorrows | Simon Bowman             | Orchestral Film Music Vol. 1 |
+
+
+  Scenario: Sort the songs from the newest to the oldest
+    Given I am logged in with an auth token
+    When I specify the parameter "sort" with value "addition_time,DESC"
+    And I specify the parameter "limit" with value "2"
+    And I request the "songs" resource
+    Then I should get:
+      | title           | artist                 |
+      | Gunpowder Chant | Diablo Swing Orchestra |
+      | Heroines        | Diablo Swing Orchestra |
+
+
+  Scenario: An unknown sort criterion is ignored
+    Given I am logged in with an auth token
+    When I specify the parameter "sort" with value "bogus,DESC"
+    And I specify the parameter "limit" with value "2"
+    And I request the "songs" resource
+    Then I should get:
+      | title         | artist                   |
+      | Aç            | Pascal Boiseau (Pascalb) |
+      | Balrog Boogie | Diablo Swing Orchestra   |
+
+
+  Scenario: Filter the songs with the argument cond
+    Given I am logged in with an auth token
+    When I specify the parameter "cond" with value "like,an;unsupported_key,1"
+    And I request the "songs" resource
+    Then I should get:
+      | title           | artist                   |
+      | Gunpowder Chant | Diablo Swing Orchestra   |
+      | Médiane         | Pascal Boiseau (Pascalb) |

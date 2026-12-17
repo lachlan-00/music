@@ -77,8 +77,9 @@ class AlbumBusinessLayer extends BusinessLayer {
 	 * @return Album[]
 	 */
 	public function findAll(string $userId, int $sortBy = SortBy::Name, ?int $limit = null, ?int $offset = null,
-							?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
-		$albums = parent::findAll($userId, $sortBy, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax);
+							?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+							bool $invertSort = false) : array {
+		$albums = parent::findAll($userId, $sortBy, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 		$effectivelyLimited = ($limit !== null && $limit < \count($albums));
 		$everyAlbumIncluded = (!$effectivelyLimited && !$offset && !$createdMin && !$createdMax && !$updatedMin && !$updatedMax);
 		return $this->injectExtraFields($albums, $userId, $everyAlbumIncluded);
@@ -142,8 +143,9 @@ class AlbumBusinessLayer extends BusinessLayer {
 	 */
 	public function findAllByName(
 			?string $name, string $userId, int $matchMode = MatchMode::Exact, ?int $limit = null, ?int $offset = null,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
-		$albums = parent::findAllByName($name, $userId, $matchMode, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			int $sortBy = SortBy::Name, bool $invertSort = false) : array {
+		$albums = parent::findAllByName($name, $userId, $matchMode, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $sortBy, $invertSort);
 		return $this->injectExtraFields($albums, $userId);
 	}
 

@@ -152,8 +152,9 @@ abstract class BusinessLayer {
 	 */
 	public function findAll(
 			string $userId, int $sortBy = SortBy::Name, ?int $limit = null, ?int $offset = null,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
-		return $this->mapper->findAll($userId, $sortBy, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax);
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			bool $invertSort = false) : array {
+		return $this->mapper->findAll($userId, $sortBy, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $invertSort);
 	}
 
 	/**
@@ -167,11 +168,12 @@ abstract class BusinessLayer {
 	 */
 	public function findAllByName(
 			?string $name, string $userId, int $matchMode = MatchMode::Exact, ?int $limit = null, ?int $offset = null,
-			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+			?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+			int $sortBy = SortBy::Name, bool $invertSort = false) : array {
 		if ($name !== null) {
 			$name = \trim($name);
 		}
-		return $this->mapper->findAllByName($name, $userId, $matchMode, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax);
+		return $this->mapper->findAllByName($name, $userId, $matchMode, $limit, $offset, $createdMin, $createdMax, $updatedMin, $updatedMax, $sortBy, $invertSort);
 	}
 
 	/**

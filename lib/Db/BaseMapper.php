@@ -109,8 +109,9 @@ abstract class BaseMapper extends Mapper {
 	 * @phpstan-return EntityType[]
 	 */
 	public function findAll(string $userId, int $sortBy = SortBy::Name, ?int $limit = null, ?int $offset = null,
-							?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
-		$sorting = $this->formatSortingClause($sortBy);
+							?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+							bool $invertSort = false) : array {
+		$sorting = $this->formatSortingClause($sortBy, $invertSort);
 		[$condition, $params] = $this->formatTimestampConditions($createdMin, $createdMax, $updatedMin, $updatedMax);
 		$sql = $this->selectUserEntities($condition, $sorting);
 		\array_unshift($params, $userId);
@@ -128,7 +129,8 @@ abstract class BaseMapper extends Mapper {
 	 */
 	public function findAllByName(
 		?string $name, string $userId, int $matchMode = MatchMode::Exact, ?int $limit = null, ?int $offset = null,
-		?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null) : array {
+		?string $createdMin = null, ?string $createdMax = null, ?string $updatedMin = null, ?string $updatedMax = null,
+		int $sortBy = SortBy::Name, bool $invertSort = false) : array {
 
 		$params = [$userId];
 
@@ -141,7 +143,7 @@ abstract class BaseMapper extends Mapper {
 			$params = \array_merge($params, $timestampParams);
 		}
 
-		$sql = $this->selectUserEntities($condition, $this->formatSortingClause(SortBy::Name));
+		$sql = $this->selectUserEntities($condition, $this->formatSortingClause($sortBy, $invertSort));
 
 		return $this->findEntities($sql, $params, $limit, $offset);
 	}

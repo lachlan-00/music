@@ -202,26 +202,30 @@ Derived from the spec (`x-rpc-mappings` plus each mapped path's parameters), cro
 `Method` classes and our `#[AmpacheAPI]` signatures. The spec merges several REST verbs onto one action, so only gaps
 confirmed in the method class are listed.
 
-| Parameter                             | Actions                            | Status here                                |
-| ------------------------------------- | ---------------------------------- | ------------------------------------------ |
-| `cond`, `sort`                        | all browse lists (see below)       | unsupported; `sort=title,DESC` was ignored |
-| `show_dupes`                          | `playlists`                        | unsupported                                |
-| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it                    |
-| `add`, `update`                       | `labels`, `live_streams`           | other lists have them                      |
-| `username`, `user_id`                 | `stats`                            | accepted, answers for the caller           |
-| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | unsupported                                |
-| `user`                                | `record_play`                      | unsupported                                |
-| `length`                              | `stream`                           | ignored                                    |
-| `include` comma list                  | `albums`                           | broken: `songs,artists` gives null tracks  |
-| `filter`, `limit`, `offset`           | `bookmarks`                        | only `include` accepted                    |
-| `offset`, `limit`                     | `now_playing`                      | not in the signature                       |
-| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private             |
-| `state=pause`                         | `player`                           | `4710`; reference clears now playing       |
-| `plugins`                             | `get_lyrics`                       | accepted, no effect                        |
+| Parameter                             | Actions                            | Status here                               |
+| ------------------------------------- | ---------------------------------- | ----------------------------------------- |
+| `cond`, `sort`                        | browse lists (see below)           | partly done: a subset on 9 actions        |
+| `show_dupes`                          | `playlists`                        | unsupported                               |
+| `hide_search`                         | `index`, `list`, `playlists`       | only `playlists` has it                   |
+| `add`, `update`                       | `labels`, `live_streams`           | other lists have them                     |
+| `username`, `user_id`                 | `stats`                            | accepted, answers for the caller          |
+| `songmbid`, `artistmbid`, `albummbid` | `scrobble`                         | unsupported                               |
+| `user`                                | `record_play`                      | unsupported                               |
+| `length`                              | `stream`                           | ignored                                   |
+| `include` comma list                  | `albums`                           | broken: `songs,artists` gives null tracks |
+| `filter`, `limit`, `offset`           | `bookmarks`                        | only `include` accepted                   |
+| `offset`, `limit`                     | `now_playing`                      | not in the signature                      |
+| `type`                                | `playlist_create`, `playlist_edit` | ignored, playlists are private            |
+| `state=pause`                         | `player`                           | `4710`; reference clears now playing      |
+| `plugins`                             | `get_lyrics`                       | accepted, no effect                       |
 
-`cond` and `sort` are missing from every browse style list: `albums`, `artists`, `songs`, `genres`, `genre_*`,
-`album_songs`, `artist_albums`, `artist_songs`, `label_artists`, `labels`, `live_streams`, `playlists`,
-`user_playlists`, `podcasts`, `podcast_episodes`, `stats`, `index`, `list`, `browse` and `catalogs`.
+`cond` and `sort` work on `songs`, `albums`, `artists`, `playlists`, `podcasts`, `genres`, `live_streams`, `labels`
+and `index`, as an allowlist. Sort criteria: `name`, `title`, `id`, `addition_time`, plus `artist` (songs, albums),
+`rating` (songs, albums, artists, playlists, podcasts) and `total_count`, `last_played` (songs); an unknown criterion
+is ignored. Conditions: `like`, `alpha_match`, `exact_match`, `equal`, `add_gt`, `add_lt`, `update_gt`, `update_lt`;
+other keys are ignored, and a dedicated argument (`filter`, `add`, `update`) takes precedence. Still without them:
+`list`, `browse`, `get_indexes`, `album_songs`, `artist_albums`, `artist_songs`, `genre_*`, `label_artists`,
+`user_playlists`, `stats` and `catalogs`.
 
 Argument aliases are handled by `PARAM_ALIASES` in `AmpacheController::dispatch()` and are complete against the
 reference: `id` or `filter` for `flag`, `rate`, `record_play`, `stream`, `download`, `get_art`; `filter` or `id` for
