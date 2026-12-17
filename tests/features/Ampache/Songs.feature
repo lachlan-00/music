@@ -34,6 +34,18 @@ Feature: Ampache API - Songs
       | Rag Doll Physics               | Diablo Swing Orchestra   | The Butcher's Ballroom         | 3    | 4     |
 
 
+  Scenario: A negative offset is ignored
+    Given I am logged in with an auth token
+    When I specify the parameter "limit" with value "3"
+    And I specify the parameter "offset" with value "-4"
+    And I request the "songs" resource
+    Then I should get:
+      | title                          | artist                   | album                          | time | track |
+      | Aç                             | Pascal Boiseau (Pascalb) | Nuance                         | 3    | 7     |
+      | Balrog Boogie                  | Diablo Swing Orchestra   | The Butcher's Ballroom         | 2    | 1     |
+      | Forgotten Days                 | Simon Bowman             | Instrumental Film Music Vol. 1 | 2    | 1     |
+
+
   Scenario: List songs that contain "an"
     Given I am logged in with an auth token
     When I specify the parameter "filter" with value "an"

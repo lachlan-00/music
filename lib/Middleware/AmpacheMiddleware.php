@@ -74,6 +74,9 @@ class AmpacheMiddleware extends Middleware {
 
 				// authenticate on 'handshake' and check the session token on any other action
 				$action = $this->request->getParam('action');
+				if ($action === null || $action === '') {
+					$action = 'ping'; // a request without an action is treated as a ping
+				}
 				if ($action === 'handshake') {
 					$this->handleHandshake($controller);
 				} else {
@@ -196,10 +199,6 @@ class AmpacheMiddleware extends Middleware {
 
 		if ($action === 'goodbye') {
 			$this->ampacheSessionMapper->delete($session);
-		}
-
-		if ($action === null) {
-			throw new AmpacheException("Required argument 'action' missing", 400);
 		}
 	}
 

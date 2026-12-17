@@ -24,6 +24,9 @@
   * Property `art` is now always a valid URL like on the original Ampache server, and the clients should use the property `has_art` to tell whether it resolves to a real image
   * Art fetched with the action `get_art` was not cached by the clients, unlike the art fetched from `ampache/image.php`
     [#102](https://github.com/nc-music/music/issues/102)
+- Ampache API:
+  * A negative `offset` caused an internal server error, it is now ignored like on the original Ampache server
+  * A request with an empty or missing `action` is now treated as `ping` instead of failing
 
 ## 3.3.1 - 2026-11-08
 

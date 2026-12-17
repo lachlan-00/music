@@ -227,7 +227,7 @@ class AmpacheController extends ApiController {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	#[CORS]
-	public function xmlApi(string $action) : Response {
+	public function xmlApi(string $action = '') : Response {
 		// differentiation between xmlApi and jsonApi is made already by the middleware
 		return $this->dispatch($action);
 	}
@@ -237,7 +237,7 @@ class AmpacheController extends ApiController {
 	#[PublicPage]
 	#[NoCSRFRequired]
 	#[CORS]
-	public function jsonApi(string $action) : Response {
+	public function jsonApi(string $action = '') : Response {
 		// differentiation between xmlApi and jsonApi is made already by the middleware
 		return $this->dispatch($action);
 	}
@@ -250,6 +250,11 @@ class AmpacheController extends ApiController {
 	}
 
 	protected function dispatch(string $action) : Response {
+		// like on the original Ampache server, a request without an action is treated as a ping
+		if ($action === '') {
+			$action = 'ping';
+		}
+
 		$this->logger->debug("Ampache action '$action' requested");
 
 		if (\in_array($action, self::DEPRECATED_ACTIONS) && $this->apiMajorVersion() > 4) {
@@ -275,8 +280,13 @@ class AmpacheController extends ApiController {
 					return $value;
 				};
 
+				// custom "filter" which modifies the value of the request argument `offset`:
+				// a negative or non-numeric offset is ignored, as on the original Ampache server
+				$offsetFilter = fn (?string $value) : ?int => ($value === null) ? null : \max(0, (int)$value);
+
 				$paramAliases = self::PARAM_ALIASES[$action] ?? [];
-				$parameterExtractor = new RequestParameterExtractor($this->request, ['limit' => $limitFilter], $paramAliases);
+				$parameterExtractor = new RequestParameterExtractor(
+					$this->request, ['limit' => $limitFilter, 'offset' => $offsetFilter], $paramAliases);
 				try {
 					$parameterValues = $parameterExtractor->getParametersForMethod($reflection);
 				} catch (RequestParameterExtractorException $ex) {

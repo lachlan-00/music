@@ -173,22 +173,18 @@ session `auth`, so they expire; Ampache's long-lived stream token has no equival
 
 ## Protocol-level gaps
 
-| Behaviour                 | Ours (measured)                             | Reference                                   |
-| ------------------------- | ------------------------------------------- | ------------------------------------------- |
-| JSON lists                | only `{"<type>": [...]}`                    | `total_count` and `md5` on every list       |
-| XML lists (read)          | `total_count` is the result count, no `md5` | `md5` always; some types use a server total |
-| Empty result              | `{"<type>": []}`                            | JSON with `total_count` 0 and `md5`         |
-| No `action`               | `4710`                                      | treated as `ping`                           |
-| Empty `action=`           | `4705`                                      | treated as `ping`                           |
-| `album` with `filter=`    | `4704` not found                            | `4710` naming the parameter                 |
-| Negative `offset`         | HTTP 500, HTML page                         | ignored                                     |
-| Negative `limit`          | default limit 5000                          | ignored                                     |
-| `handshake` `version=abc` | serves API 4.4.0                            | an error                                    |
-| `handshake` `version=2`   | serves API 4.4.0                            | oldest enabled version                      |
-| Unsupported action        | `4705`, HTTP 200                            | n/a                                         |
+| Behaviour                        | Ours (measured)                             | Reference                                   |
+| -------------------------------- | ------------------------------------------- | ------------------------------------------- |
+| JSON lists                       | only `{"<type>": [...]}`                    | `total_count` and `md5` on every list       |
+| XML lists (read)                 | `total_count` is the result count, no `md5` | `md5` always; some types use a server total |
+| Empty result                     | `{"<type>": []}`                            | JSON with `total_count` 0 and `md5`         |
+| `album` with `filter=`           | `4704` not found                            | `4710` naming the parameter                 |
+| Negative `limit`                 | default limit 5000                          | ignored                                     |
+| `handshake` `version=abc` or `2` | serves API 4.4.0                            | "Received Invalid Handshake"                |
+| Unsupported action               | `4705`, HTTP 200                            | n/a                                         |
 
-The negative `offset` is the only item above that is a plain bug: an uncaught exception reaches the client as an HTML
-page.
+The handshake row is a deliberate leniency: old clients that send an odd `version` keep working, so it stays as it is.
+A negative `offset` and a request without `action` (both fixed on branch `api6-final`) used to fail here.
 
 Error codes are produced by mapping HTTP-style codes through `AmpacheController::mapApiV4ErrorToV5()`. The codes seen
 in the measurements above (`4701`, `4704`, `4705`, `4706`, `4710`) agree with `ErrorCodeEnum`. Not yet audited:
@@ -243,7 +239,6 @@ The API6 and "ALL" entries of the reference's 8.x changelog (96 entries), compar
 | `live_stream_create` refuses a bad `site_url` | stored as given               |
 | `player` accepts `state=pause`                | `4710` invalid state          |
 | `albums` `include` takes a comma list         | only a single value works     |
-| A negative `offset` is ignored                | HTTP 500                      |
 
 ### Verified to agree (measured)
 
