@@ -281,6 +281,149 @@ These entries concern actions in Tier 3 or features we do not have: `users` acce
 `api_force_version` preference, the `allow_personal_info_recent` opt-out, garbage collected counts, `random` and
 everything marked API8 only.
 
+## Assessment: adding API8
+
+A planning assessment, not a conformance measurement: the Ampache reference (`Api::$version` 8.6.0, numeric `860000`,
+`Api::DEFAULT_VERSION = 8`) was read and compared with this implementation, nothing of API8 has been built. The
+sources are `src/Module/Api/Api.php` (the API8 method list), `docs/openapi.json` (216 REST paths, 159 schemas), the
+8.x entries of `docs/CHANGELOG-API.md` and `docs/openapi-6.json` for the API6 side of each comparison. API8 is served
+by Ampache 8 only; Ampache 7 serves API3 to API6, so every client written for Ampache 7 and earlier keeps using API6
+or older.
+
+### Size of the step
+
+|                                        | API6                                              | API8                              |
+| -------------------------------------- | ------------------------------------------------- | --------------------------------- |
+| Actions in the method list             | 132                                               | 164                               |
+| Of those implemented here              | 85                                                | 84                                |
+| Missing here                           | 47                                                | 80                                |
+| Actions new in API8                    | -                                                 | 34                                |
+| Actions API8 renamed or dropped        | `get_indexes`, `playlist_add_song`, `user_update` | same three, under their new names |
+| REST paths in the OpenAPI document     | 183                                               | 216                               |
+| Object schemas in the OpenAPI document | 23                                                | 159                               |
+
+Of the 80 missing actions, 46 are the ones already decided against for API6 (administration, sharing, social,
+localplay, video, smart lists and the like), so the real new work is the 34 actions that API8 adds. API8 also renames
+three actions: `index` and `list` replace `get_indexes`, `playlist_add` replaces `playlist_add_song` and `user_edit`
+replaces `user_update`. We serve the old names and the new ones exist already for the first two, so only the dispatch
+of the old names per version needs care. We serve `folder_songs`, which API8 does not have.
+
+### The 34 new actions
+
+- **Small, the data exists** (`playlist_remove`, `podcast_episode_update`, `random`): aliases and the existing stream
+  and podcast code.
+- **Album disks** (`album_disks`, `album_disk`, `album_disk_songs`, and `album_disk` as a type of `index`, `list`,
+  `browse`, `stats`, `get_art`, `rate`, `flag`): medium, a disk needs an id of its own, see the problems below.
+- **Play queues** (`play_queue_save`, `play_queue`, `play_queues`, `play_queue_edit`, `play_queue_remove`,
+  `play_queue_delete`): medium, named queues per client with numeric ids, where we keep one JSON value per user.
+- **Collections** (`collections`, `collection`, `collection_items`, `collection_create`, `collection_edit`,
+  `collection_delete`, `collection_add`, `collection_remove`): large, new tables with ordered members of mixed types,
+  and art.
+- **Playlist folders** (`playlist_folders`, `playlist_folder`, `playlist_folder_items`, `playlist_folder_create`,
+  `playlist_folder_edit`, `playlist_folder_delete`, `playlist_folder_add`, `playlist_folder_remove`): large, new
+  tables holding a per-user tree.
+- **Smart lists** (`smartlist_create`, `smartlist_edit`): blocked, Nextcloud has no smart lists.
+- **`sonic_match`**: trivial, the reference itself answers `4703` when no analysis plugin is enabled.
+- **`upload`**: large, it adds a file to the library folder through the API with the Nextcloud permissions.
+- **Quick connect** (`quickconnect_initiate`, `quickconnect_status`): undecided, a device pairing flow.
+
+### Changes to the existing objects
+
+Compared with `openapi-6.json`, the API8 schemas change these object properties, the rest being identical:
+
+| Object                            | Added                                    | Changed                                            |
+| --------------------------------- | ---------------------------------------- | -------------------------------------------------- |
+| song                              | `bpm`, `last_played`, `metadata`, `mood` | `catalog` is a string, four stream fields nullable |
+| album                             | `catalog`, `last_played`                 | none                                               |
+| album_disk (new object)           | 32 properties                            | -                                                  |
+| playlist                          | `playlist_folder_id`, `..._sort_order`   | `user` is a summary object                         |
+| podcast                           | `catalog`                                | none                                               |
+| podcast_episode                   | `last_played`                            | two fields not null                                |
+| video                             | `catalog`, `last_played`                 | none                                               |
+| artist, genre, label, live_stream | none                                     | none                                               |
+
+We have `bpm` and the play times already. `mood` has no data behind it, but the changelog says the list stays empty
+for files without a mood tag, so an empty list is a valid answer. `metadata` is a map of string tags, which our
+`song_tags` data can fill. `catalog` becomes a string in API8, and our catalog ids are already the strings `music` and
+`podcasts`, which the decision for API6 left open. The new objects `album_disk`, `collection`, `playlist_folder` and
+`play_queue` come with their actions. The 8.6.0 additions marked "API6 and API8" are in `openapi-6.json` and already
+pass our contract test.
+
+### Protocol changes
+
+| Area                    | API8                                            | Here today                                   |
+| ----------------------- | ----------------------------------------------- | -------------------------------------------- |
+| Version                 | `8` joins 3 to 6, `7` is rejected, default 8    | majors 4 to 6, default from an admin setting |
+| Numeric version         | `860000` (8.6.0)                                | fixed `693001` for API6                      |
+| HTTP status of an error | real codes (400, 401, 403, 404, 410, 500)       | 200; API6 adds 400, 410 for unknown actions  |
+| Empty result            | HTTP 404                                        | HTTP 200, empty list                         |
+| `total_count`, `md5`    | required in every list response                 | absent from JSON (accepted API6 gap)         |
+| XML `total_count`       | size of the result, not of the library          | size of the returned page                    |
+| Request body            | JSON for POST, PUT, PATCH, DELETE               | JSON for POST; the others answer 405         |
+| REST paths              | 216 under `/rest/{version}/{format}`, RPC stays | RPC endpoints only                           |
+| Secrets                 | passwords and `auth` belong in a body           | accepted in query and body                   |
+| Units                   | `maxbitrate`, `bitrate` in bits per second      | to be checked                                |
+| `browse` `catalog`      | optional filter                                 | already optional                             |
+| Object ids              | strings                                         | strings                                      |
+
+### Problems and issues to prepare for
+
+- **`total_count` and `md5` become mandatory.** In the API8 schemas every list response requires both. The `md5` is a
+  hash of the full, unpaged result and `total_count` the size of that result, so each list action must know the
+  unpaged result. That is the count query per list action which was the reason to accept the gap for API6. For API8
+  the gap cannot stay open if conformance is claimed. The options are a counting query on every list, or serving API8
+  without claiming it validates.
+- **HTTP status codes touch every action.** Errors map to HTTP codes (we have the mapping of the codes already), and
+  an empty list becomes HTTP 404. The second one changes the outcome of every list action for a client, and the
+  response builder has to know when a result is "empty" for each shape.
+- **The REST surface.** The OpenAPI document describes REST paths, while the RPC calls keep working. Nextcloud routes
+  are declared one by one, so REST needs a catch-all route and a table which maps a path and verb to an action. The
+  `x-rpc-mappings` of the document provide that table, but PUT, PATCH and DELETE have to be accepted by the controller
+  and the middleware, which refuse them today. Serving only the RPC surface first is allowed by the reference.
+- **Album disks need ids.** An album disk has its own id space ("an album id and an album_disk id of the same number
+  are different objects"). We have the disk number on the tracks only, so a disk id has to be derived (for example
+  from the album id and the disk number) and resolved back everywhere an object id is accepted: `index`, `list`,
+  `browse`, `stats`, `get_art`, `rate`, `flag`, `random`, `share`. The per-user `album_group` preference decides in
+  Ampache whether disks or albums are the browsing unit; we have no such preference.
+- **New tables for collections, playlist folders and play queues.** They need migrations, entities, mappers and the
+  per-user visibility rules (another user's object reports "not found" rather than "access denied"). Play queues can
+  reuse the Subsonic play queue, which is one JSON value per user today, and would have to grow ids, names and several
+  queues per user.
+- **Version dispatch.** `apiMajorVersion()` clamps to 4..6, the version strings and the session version, the 6-digit
+  form, `ping` and the handshake all need an 8 branch, and the default version (an admin setting here) has to stay
+  what old clients expect rather than follow the reference to 8. The rule that version 7 is rejected must not leak
+  into API6 requests.
+- **Two output formats per object.** The reference renders API8 through `Json8_Data` and `Xml8_Data`, apart from the
+  API6 builders, and the XML and JSON of API8 were unified to the same field set. Our `render*()` methods post-process
+  for API6 only when `apiMajorVersion() > 5`; API8 would need its own post-processing and a decision on whether the
+  XML shape follows the changelog ("`bookmark` owner is `<owner>`, `video` has no duplicate `<name>`" and so on).
+- **The contract test needs the API8 schemas.** The validator supports `$ref`, `type`, `nullable`, `properties`,
+  `required`, `items` and `oneOf`, which covers `openapi.json` except one `allOf`. 159 schemas have to be vendored and
+  a known-gaps record kept, as for API6. The request side (the REST bodies) would still be untested.
+- **Features without a Nextcloud counterpart.** Smart lists (`smartlist_create`, `smartlist_edit`), sonic analysis,
+  quick connect and the user, catalog and share administration are not available or are handled by Nextcloud, as
+  decided for API6. They would answer `4705` or `4703` like the reference does without the feature.
+- **Upload goes through the Nextcloud permission model.** The reference checks an `allow_upload` preference, an access
+  level and a catalog preference. Here a file would have to be written into the user's music folder with the Nextcloud
+  file API, and the scanner would have to pick it up, which is a security-relevant feature to design first.
+- **The reference moves.** API8 is at 8.6.0 and the 8.x entries show about one release every few weeks, each with a
+  long "Fixed" list. Pinning the OpenAPI document by checksum, as the Subsonic notes do, is needed before an audit.
+
+### Suggested order
+
+- **Step 1.** A decision about `total_count` and `md5`, because it affects every list action and the API6 gap with it.
+- **Step 2.** API8 version dispatch with the API6 output reused, `index`/`list` naming and the three renames; the
+  small actions `playlist_remove`, `podcast_episode_update`, `random` and `sonic_match` answering `4703`.
+- **Step 3.** The new object properties (`catalog` as a string, `mood`, `metadata`, `last_played` on albums) and the
+  HTTP status codes, with the API8 schemas vendored into the contract test.
+- **Step 4.** Album disks and the play queues.
+- **Step 5.** Collections and playlist folders, only if a client asks for them.
+- **Step 6.** REST routing, last, as the RPC surface remains valid.
+
+Decisions needed from the owner before this starts: whether API8 is wanted at all while Ampache 7 serves only API6, '
+whether `total_count` and `md5` will be implemented, whether collections, playlist folders and upload are in scope,
+and ' whether the default version of a request without one should stay as it is.
+
 ## Regenerating the findings
 
 After closing a gap, remove its lines from `tests/features/schemas/api6-known-gaps.json` (the scenarios fail until you
