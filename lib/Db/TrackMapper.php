@@ -257,6 +257,44 @@ class TrackMapper extends BaseMapper {
 		return (int)$row['count'];
 	}
 
+	/**
+	 * Sum up the play counts of the tracks of the given albums
+	 * @param int[] $albumIds
+	 * @return array<int, int> album ID => total play count, albums without plays may be missing
+	 */
+	public function playCountsByAlbum(array $albumIds) : array {
+		return $this->playCountsBy('album_id', $albumIds);
+	}
+
+	/**
+	 * Sum up the play counts of the tracks of the given artists (as the performing artists)
+	 * @param int[] $artistIds
+	 * @return array<int, int> artist ID => total play count, artists without plays may be missing
+	 */
+	public function playCountsByArtist(array $artistIds) : array {
+		return $this->playCountsBy('artist_id', $artistIds);
+	}
+
+	/**
+	 * @param 'album_id'|'artist_id' $column
+	 * @param int[] $ids
+	 * @return array<int, int>
+	 */
+	private function playCountsBy(string $column, array $ids) : array {
+		$counts = [];
+		// avoid too many SQL host parameters in one query
+		foreach (\array_chunk(\array_values(\array_unique($ids)), 500) as $chunk) {
+			$sql = "SELECT `$column` AS `id`, SUM(`play_count`) AS `plays` FROM `*PREFIX*music_tracks`
+					WHERE `$column` IN " . $this->questionMarks(\count($chunk)) . " GROUP BY `$column`";
+			$result = $this->execute($sql, $chunk);
+			while ($row = $result->fetch()) {
+				$counts[(int)$row['id']] = (int)$row['plays'];
+			}
+			$result->closeCursor();
+		}
+		return $counts;
+	}
+
 	public function countByAlbum(int $albumId) : int {
 		$sql = 'SELECT COUNT(*) AS `count` FROM `*PREFIX*music_tracks` WHERE `album_id` = ?';
 		$result = $this->execute($sql, [$albumId]);

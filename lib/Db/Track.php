@@ -358,7 +358,7 @@ class Track extends Entity {
 	 * corresponding data for are always null, the same way the real server nulls out any tag which
 	 * isn't present in the file.
 	 */
-	public function toAmpacheSongTagsApi(Artist $artist, Album $album, ?string $lyrics) : array {
+	public function toAmpacheSongTagsApi(Artist $artist, Album $album, ?string $lyrics, ?Artist $albumArtist = null) : array {
 		return [
 			'albumartist'            => $album->getAlbumArtistName(),
 			'album'                  => $album->getName(),
@@ -386,7 +386,7 @@ class Track extends Entity {
 			'isrc'                   => null,
 			'language'               => null,
 			'lyrics'                 => $lyrics,
-			'mb_albumartistid'       => null,
+			'mb_albumartistid'       => $albumArtist?->getMbid(),
 			'mb_albumartistid_array' => null,
 			'mb_albumid_group'       => $album->getMbidGroup(),
 			'mb_albumid'             => $album->getMbid(),

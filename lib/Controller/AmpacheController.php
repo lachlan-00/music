@@ -774,11 +774,13 @@ class AmpacheController extends ApiController {
 		$track = $this->trackBusinessLayer->find($filter, $userId);
 		$artist = $this->artistBusinessLayer->find($track->getArtistId(), $userId);
 		$album = $this->albumBusinessLayer->find($track->getAlbumId(), $userId);
+		$albumArtist = ($album->getAlbumArtistId() === $artist->getId())
+			? $artist : $this->artistBusinessLayer->find($album->getAlbumArtistId(), $userId);
 
 		$rootFolder = $this->librarySettings->getFolder($userId);
 		$lyrics = $this->detailsService->getLyricsAsPlainText($track->getFileId(), $rootFolder);
 
-		return ['song_tag' => [$track->toAmpacheSongTagsApi($artist, $album, $lyrics)]];
+		return ['song_tag' => [$track->toAmpacheSongTagsApi($artist, $album, $lyrics, $albumArtist)]];
 	}
 
 	#[AmpacheAPI]
@@ -2553,6 +2555,13 @@ class AmpacheController extends ApiController {
 		}, $genres);
 	}
 
+	/**
+	 * Ratings are per user, so the average of the ratings of an item is the one rating, if there is any
+	 */
+	private static function averageRating(?int $rating) : ?float {
+		return empty($rating) ? null : (float)$rating;
+	}
+
 	private function renderAlbumOrArtistRef(int $id, string $name) : array {
 		if ($this->apiMajorVersion() > 5) {
 			$nameParts = $this->prefixAndBaseName($name);
@@ -2574,6 +2583,7 @@ class AmpacheController extends ApiController {
 	 */
 	private function renderArtists(array $artists) : array {
 		$userId = $this->userId();
+		$playCounts = ($this->apiMajorVersion() > 5) ? $this->trackBusinessLayer->playCountsByArtist(ArrayUtil::extractIds($artists)) : [];
 		$genreMap = ArrayUtil::createIdLookupTable($this->genreBusinessLayer->findAll($userId));
 		$genreKey = $this->genreKey();
 		// In APIv3-4, the properties 'albums' and 'songs' were used for the album/song count in case the inclusion of the relevant
@@ -2581,7 +2591,7 @@ class AmpacheController extends ApiController {
 		$oldCountApi = ($this->apiMajorVersion() < 5);
 
 		return [
-			'artist' => \array_map(function (Artist $artist) use ($userId, $genreMap, $genreKey, $oldCountApi) {
+			'artist' => \array_map(function (Artist $artist) use ($userId, $genreMap, $genreKey, $oldCountApi, $playCounts) {
 				$name = $artist->getNameString($this->l10n);
 				$nameParts = $this->prefixAndBaseName($name);
 				$albumCount = $artist->getOwnAlbumCount(); // always present
@@ -2630,11 +2640,11 @@ class AmpacheController extends ApiController {
 						$apiArtist['songs'] ??= [];
 					}
 					$apiArtist += [
-						'averagerating' => null,
+						'averagerating' => self::averageRating($artist->getRating()),
 						'summary'       => null,
 						'yearformed'    => 0,
 						'placeformed'   => null,
-						'playcount'     => 0,
+						'playcount'     => $playCounts[$artist->getId()] ?? 0,
 						'skipcount'     => 0,
 						'addition_time' => self::unixTime($artist->getCreated()),
 						'last_update'   => self::unixTime($artist->getUpdated()),
@@ -2657,9 +2667,10 @@ class AmpacheController extends ApiController {
 		// In APIv3-4, the property 'tracks' was used for the song count in case the inclusion of songs wasn't requested.
 		// APIv5+ has the property 'songcount' for this and 'tracks' may only contain objects.
 		$tracksMayDenoteCount = ($apiMajor < 5);
+		$playCounts = ($apiMajor > 5) ? $this->trackBusinessLayer->playCountsByAlbum(ArrayUtil::extractIds($albums)) : [];
 
 		return [
-			'album' => \array_map(function (Album $album) use ($genreKey, $includeArtists, $tracksMayDenoteCount, $apiMajor) {
+			'album' => \array_map(function (Album $album) use ($genreKey, $includeArtists, $tracksMayDenoteCount, $apiMajor, $playCounts) {
 				$name = $album->getNameString($this->l10n);
 				$nameParts = $this->prefixAndBaseName($name);
 				$songCount = $this->trackBusinessLayer->countByAlbum($album->getId());
@@ -2707,15 +2718,16 @@ class AmpacheController extends ApiController {
 						$apiAlbum['tracks'] = [];
 					}
 					$apiAlbum += [
-						'averagerating'  => null,
-						'songartists'    => [],
-						'type'           => null,
+						'averagerating'  => self::averageRating($album->getRating()),
+						'songartists'    => \array_map(fn ($artist) => $this->renderAlbumOrArtistRef($artist->getId(), $artist->getNameString($this->l10n)),
+								$album->getArtists() ?? []),
+						'type'           => $album->getCompilation() ? 'compilation' : null,
 						'barcode'        => null,
 						'catalog_number' => null,
 						'release_status' => null,
 						'version'        => null,
-						'original_year'  => 0,
-						'playcount'      => 0,
+						'original_year'  => empty($album->getYears()) ? 0 : (int)\min($album->getYears()),
+						'playcount'      => $playCounts[$album->getId()] ?? 0,
 						'skipcount'      => 0,
 						'addition_time'  => self::unixTime($album->getCreated()),
 					];
@@ -2756,7 +2768,7 @@ class AmpacheController extends ApiController {
 				$apiSong[$genreKey] = self::removeGenreCounts($apiSong[$genreKey] ?? []);
 				$apiSong += [
 					'catalog'       => 1, // the only catalog containing songs, see `catalogs`
-					'averagerating' => null,
+					'averagerating' => self::averageRating($track->getRating()),
 					'channels'      => null,
 					'disksubtitle'  => null,
 					'license'       => null,
@@ -2789,7 +2801,7 @@ class AmpacheController extends ApiController {
 			foreach ($result['playlist'] as $index => &$apiPlaylist) {
 				$playlist = $playlists[$index];
 				$apiPlaylist += [
-					'averagerating' => null,
+					'averagerating' => self::averageRating($playlist->getRating()),
 					'creation_date' => self::unixTime($playlist->getCreated()),
 					'time'          => $playlist->getDuration() ?? 0,
 				];

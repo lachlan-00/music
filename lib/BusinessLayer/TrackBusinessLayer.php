@@ -208,6 +208,22 @@ class TrackBusinessLayer extends BusinessLayer implements IScrobbler {
 		return $this->mapper->countByArtist($artistId);
 	}
 
+	/**
+	 * @param int[] $albumIds
+	 * @return array<int, int> album ID => total play count
+	 */
+	public function playCountsByAlbum(array $albumIds) : array {
+		return $this->mapper->playCountsByAlbum($albumIds);
+	}
+
+	/**
+	 * @param int[] $artistIds
+	 * @return array<int, int> artist ID => total play count
+	 */
+	public function playCountsByArtist(array $artistIds) : array {
+		return $this->mapper->playCountsByArtist($artistIds);
+	}
+
 	public function countByAlbum(int $albumId) : int {
 		return $this->mapper->countByAlbum($albumId);
 	}

@@ -141,6 +141,14 @@ Feature: Ampache API - Request validation
     Then the response should not be an error
 
 
+  Scenario: An album reports the data derived from its songs
+    Given I am logged in with API version "6.9.3"
+    When I specify the parameter "filter" with value "Orchestral Film Music Vol. 1"
+    And I request the "albums" resource in JSON format
+    Then the JSON path "album.0.songartists.0.name" should be "Simon Bowman"
+    And the JSON path "album.0.original_year" should be "2013"
+
+
   Scenario: Recording the plays of another user is refused
     Given I am logged in with API version "6.9.3"
     When I specify the parameter "filter" with value "1"

@@ -122,11 +122,10 @@ The spec requires every property, so API6 responses carry a neutral value for th
 behind them, see the notes after the list for those which do. These are the remaining discrepancies with the original
 server.
 
-- **song**: `averagerating`, `channels`, `disksubtitle`, `license` (null), `skipcount` (0)
-- **album**: `averagerating`, `type`, `barcode`, `catalog_number`, `release_status`, `version` (null),
-  `original_year`, `playcount`, `skipcount` (0), `songartists` (empty)
-- **artist**: `averagerating`, `summary`, `placeformed` (null), `yearformed`, `playcount`, `skipcount` (0)
-- **playlist**: `averagerating` (null)
+- **song**: `channels`, `disksubtitle`, `license` (null), `skipcount` (0)
+- **album**: `barcode`, `catalog_number`, `release_status`, `version` (null), `skipcount` (0); `type` is null except
+  `compilation`
+- **artist**: `summary`, `placeformed` (null), `yearformed`, `skipcount` (0)
 - **live_stream**: `codec` (null)
 - **label**: `art`, `mbid`, `country` (null), `has_art` (false), `active` (true)
 - **podcast**: `playcount`, `skipcount` (0)
@@ -136,19 +135,10 @@ Checked against the scanner (`ExtractorGetID3`, `Scanner`) and the tables: `chan
 `catalog_number`, `release_status`, `version`, label `mbid` and `country`, and the skip counts have no column, so they
 need a scanner change, a migration and a rescan. The MusicBrainz ids, `bpm`, ratings and play counts are stored.
 
-### Data we have but do not emit yet
-
-These were listed above as having no data, which was wrong for the following. They are derivable without a migration
-and are open gaps, none of them scheduled:
-
-- **album `original_year`** is `0`, while the album search rule `original_year` already compares the earliest track
-  year, so output and search disagree.
-- **album and artist `playcount`** are `0`; the tracks store `play_count`, which the sum over the children gives.
-- **`averagerating`** (song, album, artist, playlist) is `null` while the podcast objects already return the rating.
-  Ratings are per user here, so the average of one rating is that rating.
-- **album `songartists`** is empty although the artists of the tracks of an album are known.
-- **`get_song_tags` `mb_albumartistid`** is `null`; the album artist is an artist with its own MusicBrainz id.
-- **album `type`** could be `compilation` for the albums flagged as compilations.
+Derived from the stored data instead of a neutral value: `averagerating` (the user's own rating, or null when unrated,
+as ratings are per user), album and artist `playcount` (the sum over the tracks), album `original_year` (the earliest
+track year, as the search rule does), album `songartists` (the performing artists of the tracks), album `type`
+(`compilation` for flagged albums) and `mb_albumartistid` of `song_tags`.
 
 ### Behaviour notes
 
